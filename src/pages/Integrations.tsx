@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
+import type { GoogleBusinessLocation, GoogleBusinessStatus } from "../api/types";
 import { ButtonSpinner } from "../components/Loader";
 
 const card: React.CSSProperties = { border: "1px solid var(--border)", borderRadius: "var(--radius-card)", padding: 20, marginTop: 16, background: "var(--bg-card)", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" };
@@ -18,6 +19,8 @@ export function IntegrationsPage() {
   const [params, setParams] = useSearchParams();
   const shopifyResult = params.get("shopify");
   const shopParam = params.get("shop");
+  const googleResult = params.get("google");
+  const googleReason = params.get("reason");
   const [status, setStatus] = useState<{ connected: boolean; shop: string | null; configured: boolean } | null>(null);
   const [shop, setShop] = useState("");
   const [msg, setMsg] = useState("");
@@ -36,11 +39,14 @@ export function IntegrationsPage() {
   }
   useEffect(() => { void load(); }, []);
   useEffect(() => {
-    if (shopifyResult) {
-      const t = setTimeout(() => { params.delete("shopify"); params.delete("shop"); setParams(params, { replace: true }); }, 8000);
+    if (shopifyResult || googleResult) {
+      const t = setTimeout(() => {
+        ["shopify", "shop", "google", "reason"].forEach((k) => params.delete(k));
+        setParams(params, { replace: true });
+      }, 8000);
       return () => clearTimeout(t);
     }
-  }, [shopifyResult]);
+  }, [shopifyResult, googleResult]);
 
   async function connect(e: React.FormEvent) {
     e.preventDefault();
@@ -74,6 +80,16 @@ export function IntegrationsPage() {
       {shopifyResult === "error" && (
         <div style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)", borderRadius: 10, padding: "12px 16px", marginTop: 12 }}>
           ❌ Shopify connection failed — please try Connect again.
+        </div>
+      )}
+      {googleResult === "connected" && (
+        <div style={{ background: "var(--success-bg)", border: "1px solid var(--success-border)", color: "var(--success)", borderRadius: 10, padding: "12px 16px", marginTop: 12 }}>
+          ✅ Google Business Profile connected — locations and reviews are ready to sync.
+        </div>
+      )}
+      {googleResult === "error" && (
+        <div style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)", borderRadius: 10, padding: "12px 16px", marginTop: 12 }}>
+          ❌ Google connection failed{googleReason ? ` — ${googleReason}` : ""}. Please try Connect again.
         </div>
       )}
       <section style={card}>
@@ -125,6 +141,9 @@ export function IntegrationsPage() {
         </div>
       </section>
       <section style={card}>
+        <GoogleBusinessCard />
+      </section>
+      <section style={card}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>📸 Instagram</h2>
           <span style={pill(true)}>● Webhook live</span>
@@ -133,6 +152,121 @@ export function IntegrationsPage() {
         <InstagramCard />
       </section>
     </div>
+  );
+}
+
+function GoogleBusinessCard() {
+  const [status, setStatus] = useState<GoogleBusinessStatus | null>(null);
+  const [locations, setLocations] = useState<GoogleBusinessLocation[]>([]);
+  const [busy, setBusy] = useState<"connect" | "disconnect" | "sync" | null>(null);
+  const [msg, setMsg] = useState("");
+
+  async function load() {
+    try {
+      const s = await api<GoogleBusinessStatus>("/api/v1/integrations/google/status");
+      setStatus(s ?? null);
+      if (s?.connected) {
+        try {
+          const l = await api<{ locations: GoogleBusinessLocation[] }>("/api/v1/integrations/google/locations");
+          setLocations(l.locations ?? []);
+        } catch { /* locations optional */ }
+      } else {
+        setLocations([]);
+      }
+    } catch {
+      setMsg("Could not reach API — please log in again");
+    }
+  }
+  useEffect(() => { void load(); }, []);
+
+  async function connect() {
+    setBusy("connect"); setMsg("");
+    try {
+      const data = await api<{ authUrl: string }>("/api/v1/integrations/google/connect", { method: "POST" });
+      window.location.href = data.authUrl;
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Connect failed");
+      setBusy(null);
+    }
+  }
+
+  async function sync() {
+    setBusy("sync"); setMsg("");
+    try {
+      const r = await api<{ accounts: number; locations: number }>("/api/v1/integrations/google/sync", { method: "POST" });
+      setMsg(`Synced ${r.locations} location${r.locations === 1 ? "" : "s"} from ${r.accounts} account${r.accounts === 1 ? "" : "s"} ✓`);
+      await load();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Sync failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function disconnect() {
+    setBusy("disconnect");
+    try { await api("/api/v1/integrations/google/disconnect", { method: "DELETE" }); } catch { /* ignore */ }
+    setBusy(null);
+    void load();
+  }
+
+  const activeLocations = locations.filter((l) => l.status === "ACTIVE");
+  const connected = !!status?.connected;
+
+  return (
+    <>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <h2 style={{ margin: 0 }}>📍 Google Business Profile</h2>
+        {status && <span style={pill(connected)}>● {connected ? "Connected" : "Not connected"}</span>}
+      </div>
+      <p style={{ color: "var(--text-muted)" }}>
+        Connect your Business Profile to manage locations and reply to Google reviews from one place.
+      </p>
+      {status && !status.configured && (
+        <p style={{ color: "var(--warning)" }}>Backend missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET — set them in the API .env first.</p>
+      )}
+      {connected ? (
+        <div>
+          <p style={{ margin: "0 0 8px" }}>
+            Connected as <strong>{status?.googleEmail ?? "Google account"}</strong>
+            {" · "}{activeLocations.length} active location{activeLocations.length === 1 ? "" : "s"}
+            {status?.lastSyncedAt ? ` · last synced ${new Date(status.lastSyncedAt).toLocaleString()}` : ""}
+          </p>
+          {activeLocations.length > 0 ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
+              {activeLocations.map((l) => (
+                <span key={l.locationName} style={{ fontSize: 12, padding: "3px 10px", borderRadius: 999, background: "var(--bg-subtle)", color: "var(--text)", border: "1px solid var(--border)" }}>
+                  {l.title}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p style={{ color: "var(--text-muted)", fontSize: 14 }}>
+              No locations yet — click Sync locations (your Google account must manage a verified profile).
+            </p>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button style={btnGhost} onClick={() => void sync()} disabled={!!busy}>
+              {busy === "sync" && <ButtonSpinner />}{busy === "sync" ? "Syncing…" : "Sync locations"}
+            </button>
+            <Link to="/reviews" style={{ ...btnGhost, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+              Manage reviews →
+            </Link>
+            <Link to="/photos" style={{ ...btnGhost, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+              Photos →
+            </Link>
+            <button style={btnGhost} onClick={() => void disconnect()} disabled={!!busy}>
+              {busy === "disconnect" && <ButtonSpinner />}{busy === "disconnect" ? "Working…" : "Disconnect"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button style={btn} onClick={() => void connect()} disabled={!!busy || !status?.configured}>
+          {busy === "connect" && <ButtonSpinner />}{busy === "connect" ? "Redirecting…" : "Connect Google Business Profile"}
+        </button>
+      )}
+      {msg && <p>{msg}</p>}
+    </>
   );
 }
 

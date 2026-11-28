@@ -11,6 +11,8 @@ import { CampaignDetailPage } from "./pages/CampaignDetail";
 import { ContactsPage } from "./pages/Contacts";
 import { BotsPage } from "./pages/Bots";
 import { IntegrationsPage } from "./pages/Integrations";
+import { GoogleReviewsPage } from "./pages/GoogleReviews";
+import { GooglePhotosPage } from "./pages/GooglePhotos";
 import { FlowsPage } from "./pages/Flows";
 import { AiAgentPage } from "./pages/AiAgent";
 import { InboxPage } from "./inbox/InboxPage";
@@ -52,6 +54,8 @@ export function App() {
         <Route path="/bots" element={<BotsPage />} />
         <Route path="/ai" element={<AiAgentPage />} />
         <Route path="/integrations" element={<IntegrationsPage />} />
+        <Route path="/reviews" element={<GoogleReviewsPage />} />
+        <Route path="/photos" element={<GooglePhotosPage />} />
         <Route path="/flows" element={<FlowsPage />} />
       </Route>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />

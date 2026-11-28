@@ -129,3 +129,53 @@ export interface DashboardSummary {
   totalCampaigns: number;
   whatsapp: (WhatsappAccount & { connected: boolean }) | null;
 }
+
+export interface GoogleBusinessStatus {
+  configured: boolean;
+  connected: boolean;
+  googleEmail: string | null;
+  scopes: string[];
+  locationCount: number;
+  lastSyncedAt: string | null;
+}
+
+export interface GoogleBusinessLocation {
+  id: string;
+  accountName: string;
+  locationName: string;
+  title: string;
+  addressJson: string | null;
+  phone: string | null;
+  websiteUri: string | null;
+  placeId: string | null;
+  mapsUri: string | null;
+  status: string;
+  lastSyncedAt: string | null;
+}
+
+export interface GoogleBusinessReview {
+  id: string;
+  locationName: string;
+  reviewId: string;
+  rating: number;
+  comment: string | null;
+  reviewerName: string | null;
+  reviewerPhotoUrl: string | null;
+  reviewCreateTime: string;
+  reviewUpdateTime: string | null;
+  replyComment: string | null;
+  replyUpdatedAt: string | null;
+  syncedAt: string;
+}
+
+export interface GoogleMediaItem {
+  /** Full resource name: accounts/{a}/locations/{l}/media/{id} */
+  name: string;
+  mediaFormat?: string;
+  locationAssociation?: { category?: string };
+  googleUrl?: string;
+  thumbnailUrl?: string;
+  sourceUrl?: string;
+  dimensions?: { widthPx?: number; heightPx?: number };
+  createTime?: string;
+}

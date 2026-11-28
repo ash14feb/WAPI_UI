@@ -100,6 +100,8 @@ export function AppShell() {
     "/bots": "Chatbot Auto-Replies",
     "/flows": "Flow Builder Studio",
     "/integrations": "Connected Integrations",
+    "/reviews": "Google Business Reviews",
+    "/photos": "Google Business Photos",
     "/settings": "Integration & Settings",
   };
 
