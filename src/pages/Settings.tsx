@@ -61,9 +61,10 @@ interface SignupSessionInfo {
 /**
  * Meta posts WA_EMBEDDED_SIGNUP messages carrying the WABA / phone number /
  * business IDs the user just connected. We need them to finish onboarding.
- * Also resolves empty on timeout so a missing event never hangs the flow.
+ * No timeout here: the popup can stay open for minutes, and the caller applies
+ * a short grace window only after the login callback (i.e. popup closed).
  */
-function watchEmbeddedSignup(timeoutMs = 15000): { session: Promise<SignupSessionInfo>; stop: () => void } {
+function watchEmbeddedSignup(): { session: Promise<SignupSessionInfo>; stop: () => void } {
   let stop = () => {};
   const raw = new Promise<SignupSessionInfo>((resolve) => {
     const handler = (event: MessageEvent) => {
@@ -98,11 +99,7 @@ function watchEmbeddedSignup(timeoutMs = 15000): { session: Promise<SignupSessio
       }
     };
     window.addEventListener("message", handler);
-    const timer = setTimeout(() => resolve({}), timeoutMs);
-    stop = () => {
-      window.removeEventListener("message", handler);
-      clearTimeout(timer);
-    };
+    stop = () => window.removeEventListener("message", handler);
   });
   return { session: raw, stop };
 }
@@ -165,7 +162,12 @@ export function SettingsPage() {
           },
         );
       });
-      const info = await watcher.session;
+      // Popup is closed; session info is normally posted just before that.
+      // Give it a short grace window in case the message is still in flight.
+      const info = await Promise.race([
+        watcher.session,
+        new Promise<SignupSessionInfo>((resolve) => setTimeout(() => resolve({}), 10000)),
+      ]);
       if (!info.wabaId) {
         throw new Error(
           "Facebook did not return a WhatsApp Business Account. Reopen the popup, keep the app domain as allowed, and finish every step.",
