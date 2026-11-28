@@ -35,7 +35,7 @@ export function IntegrationsPage() {
         const ev = await api<{ events: typeof events }>("/api/v1/integrations/shopify/events");
         setEvents(ev.events ?? []);
       } catch { /* events optional */ }
-    } catch { setMsg("Could not reach API — please log in again"); }
+    } catch (err) { setMsg(err instanceof Error ? err.message : "Could not reach API — please log in again"); }
   }
   useEffect(() => { void load(); }, []);
   useEffect(() => {
@@ -173,8 +173,8 @@ function GoogleBusinessCard() {
       } else {
         setLocations([]);
       }
-    } catch {
-      setMsg("Could not reach API — please log in again");
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Could not reach API — please log in again");
     }
   }
   useEffect(() => { void load(); }, []);

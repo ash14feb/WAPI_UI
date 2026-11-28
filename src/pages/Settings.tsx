@@ -52,6 +52,61 @@ function loadFacebookSdk(): Promise<void> {
   });
 }
 
+interface SignupSessionInfo {
+  wabaId?: string;
+  phoneNumberId?: string;
+  businessId?: string;
+}
+
+/**
+ * Meta posts WA_EMBEDDED_SIGNUP messages carrying the WABA / phone number /
+ * business IDs the user just connected. We need them to finish onboarding.
+ * Also resolves empty on timeout so a missing event never hangs the flow.
+ */
+function watchEmbeddedSignup(timeoutMs = 15000): { session: Promise<SignupSessionInfo>; stop: () => void } {
+  let stop = () => {};
+  const raw = new Promise<SignupSessionInfo>((resolve) => {
+    const handler = (event: MessageEvent) => {
+      if (event.origin !== "https://www.facebook.com" && event.origin !== "https://web.facebook.com") return;
+      let payload: {
+        type?: string;
+        event?: string;
+        data?: {
+          waba_id?: string;
+          phone_number_id?: string;
+          business_id?: string;
+          current_step?: string;
+          error_message?: string;
+        };
+      };
+      try {
+        payload = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+      if (payload?.type !== "WA_EMBEDDED_SIGNUP") return;
+      if (
+        payload.event === "FINISH" ||
+        payload.event === "FINISH_ONLY_WABA" ||
+        payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
+      ) {
+        resolve({
+          wabaId: payload.data?.waba_id,
+          phoneNumberId: payload.data?.phone_number_id,
+          businessId: payload.data?.business_id,
+        });
+      }
+    };
+    window.addEventListener("message", handler);
+    const timer = setTimeout(() => resolve({}), timeoutMs);
+    stop = () => {
+      window.removeEventListener("message", handler);
+      clearTimeout(timer);
+    };
+  });
+  return { session: raw, stop };
+}
+
 export function SettingsPage() {
   const { tenant, user } = useAuth();
   const { refresh: refreshAccounts } = useAccounts();
@@ -60,6 +115,7 @@ export function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pin, setPin] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -70,17 +126,22 @@ export function SettingsPage() {
     }
   }, []);
 
-  /** Embedded Signup: FB popup → code → backend exchange/subscribe/register. */
+  /** Embedded Signup: FB popup → session info (WABA/phone IDs) + code → backend exchange/subscribe/register. */
   const connectWhatsapp = useCallback(async () => {
     setConnecting(true);
     setError(null);
     setNotice(null);
+    const watcher = watchEmbeddedSignup();
     try {
       const cfg = await api<{ appId: string; configId: string; graphVersion: string }>(
         "/api/v1/whatsapp/onboarding/config",
       );
       if (!cfg.appId || !cfg.configId) {
         throw new Error("Embedded Signup is not configured (META_APP_ID / META_CONFIG_ID missing on server)");
+      }
+      const trimmedPin = pin.trim();
+      if (trimmedPin && !/^\d{6}$/.test(trimmedPin)) {
+        throw new Error("The registration PIN must be exactly 6 digits");
       }
       await loadFacebookSdk();
       window.FB!.init({
@@ -100,22 +161,35 @@ export function SettingsPage() {
             response_type: "code",
             override_default_response_type: true,
             scope: "whatsapp_business_management,whatsapp_business_messaging",
-            extras: { feature: "whatsapp_embedded_signup", version: 2 },
+            extras: { feature: "whatsapp_embedded_signup", version: 2, sessionInfoVersion: "3" },
           },
         );
       });
+      const info = await watcher.session;
+      if (!info.wabaId) {
+        throw new Error(
+          "Facebook did not return a WhatsApp Business Account. Reopen the popup, keep the app domain as allowed, and finish every step.",
+        );
+      }
       const result = await api<{ accounts: WhatsappAccount[] }>(`/api/v1/whatsapp/onboarding/complete`, {
         method: "POST",
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({
+          code,
+          wabaId: info.wabaId,
+          ...(info.businessId ? { businessId: info.businessId } : {}),
+          ...(info.phoneNumberId ? { phoneNumberIds: [info.phoneNumberId] } : {}),
+          ...(trimmedPin ? { pin: trimmedPin } : {}),
+        }),
       });
       await Promise.all([load(), refreshAccounts()]);
       setNotice(`Connected ${result.accounts.length} number(s). They now appear in the top-bar switcher.`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : err instanceof Error ? err.message : "Connect failed");
     } finally {
+      watcher.stop();
       setConnecting(false);
     }
-  }, [load, refreshAccounts]);
+  }, [load, refreshAccounts, pin]);
 
   useEffect(() => {
     void load();
@@ -178,6 +252,25 @@ export function SettingsPage() {
             </h2>
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
               <span className="badge badge-approved">Official Cloud API</span>
+              <input
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="New-number PIN"
+                title="6-digit PIN used to register a newly added phone number on the WhatsApp Cloud API. Not needed for numbers already registered."
+                inputMode="numeric"
+                autoComplete="off"
+                disabled={connecting}
+                style={{
+                  width: "10rem",
+                  padding: "0.45rem 0.6rem",
+                  borderRadius: "8px",
+                  border: "1px solid var(--border)",
+                  background: "var(--bg)",
+                  color: "var(--text)",
+                  fontSize: "0.8rem",
+                  fontFamily: "var(--font-mono)",
+                }}
+              />
               <button
                 className="primary-btn"
                 style={{ fontSize: "0.8rem", padding: "0.45rem 0.9rem", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
