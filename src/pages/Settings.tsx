@@ -28,7 +28,7 @@ declare global {
           config_id: string;
           response_type: string;
           override_default_response_type?: boolean;
-          scope: string;
+          scope?: string;
           extras?: Record<string, unknown>;
         },
       ) => void;
@@ -68,12 +68,15 @@ function watchEmbeddedSignup(): { session: Promise<SignupSessionInfo>; stop: () 
   let stop = () => {};
   const raw = new Promise<SignupSessionInfo>((resolve) => {
     const handler = (event: MessageEvent) => {
-      if (event.origin !== "https://www.facebook.com" && event.origin !== "https://web.facebook.com") return;
+      // Meta posts from www.facebook.com / web.facebook.com / business.facebook.com …
+      if (!event.origin.endsWith("facebook.com")) return;
       let payload: {
         type?: string;
         event?: string;
         data?: {
           waba_id?: string;
+          waba_ids?: string[];
+          messaging_account_ids?: string[];
           phone_number_id?: string;
           business_id?: string;
           current_step?: string;
@@ -92,7 +95,11 @@ function watchEmbeddedSignup(): { session: Promise<SignupSessionInfo>; stop: () 
         payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
       ) {
         resolve({
-          wabaId: payload.data?.waba_id,
+          // v4 returns waba_id (multi-WABA flows use waba_ids); v5 returns messaging_account_ids.
+          wabaId:
+            payload.data?.waba_id ??
+            payload.data?.waba_ids?.[0] ??
+            payload.data?.messaging_account_ids?.[0],
           phoneNumberId: payload.data?.phone_number_id,
           businessId: payload.data?.business_id,
         });
@@ -157,8 +164,10 @@ export function SettingsPage() {
             config_id: cfg.configId,
             response_type: "code",
             override_default_response_type: true,
-            scope: "whatsapp_business_management,whatsapp_business_messaging",
-            extras: { feature: "whatsapp_embedded_signup", version: 2, sessionInfoVersion: "3" },
+            // Embedded Signup v4 (v2/v3 were retired by Meta on 2026-10-15).
+            // Permissions come from the Facebook Login for Business configuration;
+            // v4 takes no sessionInfoVersion and always posts session info.
+            extras: { setup: {} },
           },
         );
       });
