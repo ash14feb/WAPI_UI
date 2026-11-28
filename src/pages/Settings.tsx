@@ -144,8 +144,10 @@ export function SettingsPage() {
         throw new Error("Embedded Signup is not configured (META_APP_ID / META_CONFIG_ID missing on server)");
       }
       const trimmedPin = pin.trim();
-      if (trimmedPin && !/^\d{6}$/.test(trimmedPin)) {
-        throw new Error("The registration PIN must be exactly 6 digits");
+      if (!/^\d{6}$/.test(trimmedPin)) {
+        throw new Error(
+          "Enter a 6-digit PIN in the box next to the button — WhatsApp requires it to register the number for the Cloud API (two-step verification). You can reset it later in WhatsApp Manager.",
+        );
       }
       await loadFacebookSdk();
       window.FB!.init({
@@ -189,7 +191,7 @@ export function SettingsPage() {
           wabaId: info.wabaId,
           ...(info.businessId ? { businessId: info.businessId } : {}),
           ...(info.phoneNumberId ? { phoneNumberIds: [info.phoneNumberId] } : {}),
-          ...(trimmedPin ? { pin: trimmedPin } : {}),
+          pin: trimmedPin,
         }),
       });
       await Promise.all([load(), refreshAccounts()]);
@@ -266,8 +268,8 @@ export function SettingsPage() {
               <input
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="New-number PIN"
-                title="6-digit PIN used to register a newly added phone number on the WhatsApp Cloud API. Not needed for numbers already registered."
+                placeholder="6-digit PIN (required)"
+                title="6-digit two-step verification PIN required to register a new phone number on the WhatsApp Cloud API. Remember it — it can be reset later in WhatsApp Manager."
                 inputMode="numeric"
                 autoComplete="off"
                 disabled={connecting}
