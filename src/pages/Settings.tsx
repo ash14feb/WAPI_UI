@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, asArray, API_URL } from "../api/client";
-import type { WhatsappAccount } from "../api/types";
+import type { WhatsappAccount, ApiKeyRecord, CreatedApiKey } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useAccounts } from "../accounts/AccountContext";
-import { ShieldCheck, Eye, EyeOff, Building, Plus } from "lucide-react";
+import { ShieldCheck, Eye, EyeOff, Building, Plus, KeyRound, Copy, Trash2, RefreshCw } from "lucide-react";
+
+const API_KEY_SCOPES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "messages:send", label: "Send messages" },
+  { value: "whatsapp:read", label: "Read numbers" },
+  { value: "templates:read", label: "Read templates" },
+  { value: "media:write", label: "Upload media" },
+  { value: "conversations:read", label: "Read conversations" },
+  { value: "contacts:read", label: "Read contacts" },
+  { value: "contacts:write", label: "Write contacts" },
+  { value: "analytics:read", label: "Read analytics" },
+];
 
 function maskPhone(phone: string | null): string {
   if (!phone) return "—";
@@ -120,6 +131,15 @@ export function SettingsPage() {
   const [connecting, setConnecting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pin, setPin] = useState("");
+  const [apiKeys, setApiKeys] = useState<ApiKeyRecord[]>([]);
+  const [apiKeyName, setApiKeyName] = useState("");
+  const [apiKeyScopes, setApiKeyScopes] = useState<string[]>(API_KEY_SCOPES.map((s) => s.value));
+  const [newApiKey, setNewApiKey] = useState<CreatedApiKey | null>(null);
+  const [apiKeyError, setApiKeyError] = useState<string | null>(null);
+  const [apiKeyBusy, setApiKeyBusy] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
+  const canManageKeys = ["OWNER", "ADMIN"].includes((user?.role ?? "").toUpperCase());
+  const docsUrl = API_URL ? `${API_URL.replace(/\/$/, "")}/api/public/docs` : "/api/public/docs";
 
   const load = useCallback(async () => {
     try {
@@ -129,6 +149,17 @@ export function SettingsPage() {
       setError(err instanceof ApiError ? err.message : "Failed to load settings");
     }
   }, []);
+
+  const loadApiKeys = useCallback(async () => {
+    if (!canManageKeys) return;
+    try {
+      const data = await api<ApiKeyRecord[] | { items: ApiKeyRecord[] }>("/api/v1/api-keys");
+      setApiKeys(asArray(data));
+      setApiKeyError(null);
+    } catch (err) {
+      setApiKeyError(err instanceof ApiError ? err.message : "Failed to load API keys");
+    }
+  }, [canManageKeys]);
 
   /** Embedded Signup: FB popup → session info (WABA/phone IDs) + code → backend exchange/subscribe/register. */
   const connectWhatsapp = useCallback(async () => {
@@ -207,6 +238,79 @@ export function SettingsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void loadApiKeys();
+  }, [loadApiKeys]);
+
+  function toggleApiKeyScope(value: string) {
+    setApiKeyScopes((prev) =>
+      prev.includes(value) ? prev.filter((s) => s !== value) : [...prev, value],
+    );
+  }
+
+  async function createApiKey() {
+    if (!canManageKeys) return;
+    setApiKeyBusy(true);
+    setApiKeyError(null);
+    setCopiedKey(false);
+    try {
+      const result = await api<CreatedApiKey>("/api/v1/api-keys", {
+        method: "POST",
+        body: JSON.stringify({
+          name: apiKeyName.trim() || "Default key",
+          scopes: apiKeyScopes,
+        }),
+      });
+      setNewApiKey(result);
+      setApiKeyName("");
+      await loadApiKeys();
+    } catch (err) {
+      setApiKeyError(err instanceof ApiError ? err.message : "Failed to create API key");
+    } finally {
+      setApiKeyBusy(false);
+    }
+  }
+
+  async function revokeApiKey(id: string) {
+    if (!window.confirm("Revoke this API key? Requests using it will fail immediately.")) return;
+    setApiKeyBusy(true);
+    setApiKeyError(null);
+    try {
+      await api(`/api/v1/api-keys/${id}`, { method: "DELETE" });
+      await loadApiKeys();
+    } catch (err) {
+      setApiKeyError(err instanceof ApiError ? err.message : "Failed to revoke API key");
+    } finally {
+      setApiKeyBusy(false);
+    }
+  }
+
+  async function rotateApiKey(id: string) {
+    if (!window.confirm("Rotate this key? The current key stops working immediately.")) return;
+    setApiKeyBusy(true);
+    setApiKeyError(null);
+    setCopiedKey(false);
+    try {
+      const result = await api<CreatedApiKey>(`/api/v1/api-keys/${id}/rotate`, { method: "POST" });
+      setNewApiKey(result);
+      await loadApiKeys();
+    } catch (err) {
+      setApiKeyError(err instanceof ApiError ? err.message : "Failed to rotate API key");
+    } finally {
+      setApiKeyBusy(false);
+    }
+  }
+
+  async function copyApiKey() {
+    if (!newApiKey) return;
+    try {
+      await navigator.clipboard.writeText(newApiKey.key);
+      setCopiedKey(true);
+    } catch {
+      setApiKeyError("Clipboard unavailable — select and copy the key manually.");
+    }
+  }
 
   function toggleReveal(id: string) {
     setRevealed((prev) => {
@@ -390,6 +494,224 @@ export function SettingsPage() {
                 </div>
               );
             })
+          )}
+        </section>
+
+        {/* Public API Keys Card */}
+        <section className="card" style={{ gridColumn: "1 / -1", marginBottom: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+            <h2>
+              <KeyRound size={20} color="var(--brand-teal)" />
+              <span>API Keys</span>
+            </h2>
+            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+              <span className="badge badge-approved">Public API</span>
+              <a
+                className="secondary-btn"
+                href={docsUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontSize: "0.75rem", padding: "0.35rem 0.75rem", textDecoration: "none" }}
+              >
+                API docs
+              </a>
+            </div>
+          </div>
+
+          <p className="muted small" style={{ margin: "0 0 1rem" }}>
+            Server-side keys for <span className="mono">/api/public/v1</span>, sent as{" "}
+            <span className="mono">Authorization: Bearer …</span>. The full key is shown once — store it
+            securely. Dashboard login tokens are not accepted on the public API.
+          </p>
+
+          {apiKeyError && <div className="error">{apiKeyError}</div>}
+
+          {newApiKey && (
+            <div
+              style={{
+                background: "var(--accent-light)",
+                border: "1px solid var(--success)",
+                borderRadius: "10px",
+                padding: "0.9rem 1rem",
+                marginBottom: "1rem",
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--success)", marginBottom: "0.4rem" }}>
+                Copy “{newApiKey.apiKey.name}” now — it will not be shown again
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                <code
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: "0.8rem",
+                    wordBreak: "break-all",
+                    background: "var(--bg)",
+                    padding: "0.45rem 0.6rem",
+                    borderRadius: "6px",
+                    border: "1px solid var(--border)",
+                  }}
+                >
+                  {newApiKey.key}
+                </code>
+                <button
+                  className="secondary-btn"
+                  style={{ fontSize: "0.75rem", padding: "0.35rem 0.7rem" }}
+                  onClick={() => void copyApiKey()}
+                >
+                  <Copy size={14} />
+                  <span>{copiedKey ? "Copied" : "Copy"}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {canManageKeys ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <div
+                style={{
+                  background: "var(--bg)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "10px",
+                  padding: "1rem",
+                }}
+              >
+                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "flex-end" }}>
+                  <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem", flex: "1 1 220px" }}>
+                    <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                      Key name
+                    </span>
+                    <input
+                      value={apiKeyName}
+                      onChange={(e) => setApiKeyName(e.target.value.slice(0, 100))}
+                      placeholder="Shopify connector"
+                      disabled={apiKeyBusy}
+                      style={{
+                        padding: "0.5rem 0.6rem",
+                        borderRadius: "8px",
+                        border: "1px solid var(--border)",
+                        background: "var(--panel)",
+                        color: "var(--text)",
+                        fontSize: "0.85rem",
+                      }}
+                    />
+                  </label>
+                  <button
+                    className="primary-btn"
+                    style={{
+                      fontSize: "0.8rem",
+                      padding: "0.5rem 0.9rem",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.4rem",
+                    }}
+                    onClick={() => void createApiKey()}
+                    disabled={apiKeyBusy || apiKeyScopes.length === 0}
+                    title={apiKeyScopes.length === 0 ? "Select at least one scope" : "Create API key"}
+                  >
+                    <Plus size={15} />
+                    <span>{apiKeyBusy ? "Working…" : "Create key"}</span>
+                  </button>
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                    gap: "0.4rem 0.75rem",
+                    marginTop: "0.85rem",
+                  }}
+                >
+                  {API_KEY_SCOPES.map((scope) => (
+                    <label
+                      key={scope.value}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                        fontSize: "0.8rem",
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={apiKeyScopes.includes(scope.value)}
+                        onChange={() => toggleApiKeyScope(scope.value)}
+                        disabled={apiKeyBusy}
+                      />
+                      {scope.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {apiKeys.length === 0 ? (
+                <div className="muted small">No API keys yet.</div>
+              ) : (
+                apiKeys.map((k) => {
+                  const revoked = Boolean(k.revokedAt);
+                  return (
+                    <div
+                      key={k.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: "1rem",
+                        flexWrap: "wrap",
+                        background: "var(--bg)",
+                        border: "1px solid var(--border)",
+                        borderRadius: "10px",
+                        padding: "0.9rem 1rem",
+                        opacity: revoked ? 0.6 : 1,
+                      }}
+                    >
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                          <strong style={{ fontSize: "0.95rem" }}>{k.name}</strong>
+                          <span className={`badge badge-${revoked ? "rejected" : "approved"}`}>
+                            {revoked ? "Revoked" : k.environment === "test" ? "Test" : "Live"}
+                          </span>
+                        </div>
+                        <div
+                          className="mono"
+                          style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.25rem" }}
+                        >
+                          {k.keyPrefix}…
+                        </div>
+                        <div className="muted tiny" style={{ marginTop: "0.25rem" }}>
+                          {k.scopes.length} scope(s) ·{" "}
+                          {k.lastUsedAt ? `last used ${new Date(k.lastUsedAt).toLocaleString()}` : "never used"}
+                        </div>
+                      </div>
+                      {!revoked && (
+                        <div style={{ display: "flex", gap: "0.4rem" }}>
+                          <button
+                            className="secondary-btn"
+                            style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
+                            onClick={() => void rotateApiKey(k.id)}
+                            disabled={apiKeyBusy}
+                            title="Revoke this key and issue a new one"
+                          >
+                            <RefreshCw size={13} />
+                            <span>Rotate</span>
+                          </button>
+                          <button
+                            className="secondary-btn"
+                            style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
+                            onClick={() => void revokeApiKey(k.id)}
+                            disabled={apiKeyBusy}
+                          >
+                            <Trash2 size={13} />
+                            <span>Revoke</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            <div className="muted small">Only workspace OWNER/ADMIN accounts can manage API keys.</div>
           )}
         </section>
 

@@ -122,6 +122,25 @@ export interface WhatsappAccount {
   createdAt: string;
 }
 
+export type ApiKeyEnvironment = "live" | "test";
+
+export interface ApiKeyRecord {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  scopes: string[];
+  environment: ApiKeyEnvironment;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface CreatedApiKey {
+  apiKey: ApiKeyRecord;
+  key: string;
+}
+
 export interface DashboardSummary {
   messagesToday: number;
   deliveredToday: number;

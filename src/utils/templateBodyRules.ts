@@ -57,9 +57,11 @@ export function validateBodyPlacement(text: string): string | null {
     }
   }
 
-  // e.g. "Hi {{1}}Your order" (no separator after) or "order#{{2}}" (none before)
-  const dangling = /\{\{\d+\}\}(?=[^\s.,;:!?)\]}'"-])/g;
-  const glue = /[^\s.,;:!?(\[{'"-]\{\{\d+\}\}/g;
+  // Meta only treats letters/digits as "text" next to a variable; formatting
+  // marks (* _ ~ `), currency symbols (₹, €) and emoji are valid separators.
+  // e.g. "Hi{{1}}" is invalid, but "*{{1}}!*" and "₹{{2}}*" are accepted.
+  const dangling = /\{\{\d+\}\}(?=[\p{L}\p{N}])/u;
+  const glue = /[\p{L}\p{N}]\{\{\d+\}\}/u;
   if (dangling.test(trimmed) || glue.test(trimmed)) {
     return "Variables must be separated from adjacent text by a space or punctuation, e.g. \"Hi {{1}}, your order…\".";
   }
@@ -98,7 +100,7 @@ export function inspectVariables(text: string): VariableDetail[] {
     const end = start + m[0].length;
     const before = text[start - 1] ?? "";
     const after = text[end] ?? "";
-    const boundaryOk = (ch: string) => ch === "" || /[\s.,;:!?)\]}'"-]/.test(ch) || IRREGULAR_SPACE.test(ch);
+    const boundaryOk = (ch: string) => ch === "" || !/[\p{L}\p{N}]/u.test(ch);
     out.push({
       variable: m[0],
       before,
