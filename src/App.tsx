@@ -17,6 +17,7 @@ import { FlowsPage } from "./pages/Flows";
 import { AiAgentPage } from "./pages/AiAgent";
 import { InboxPage } from "./inbox/InboxPage";
 import { ConversationView } from "./inbox/ConversationView";
+import { InstagramInboxPage } from "./pages/InstagramInbox";
 import { LegalRedirect } from "./pages/Legal";
 
 export function App() {
@@ -45,6 +46,8 @@ export function App() {
           <Route index element={<ConversationView />} />
           <Route path=":conversationId" element={<ConversationView />} />
         </Route>
+        <Route path="/instagram" element={<InstagramInboxPage />} />
+        <Route path="/instagram/:conversationId" element={<InstagramInboxPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/templates" element={<TemplatesPage />} />

@@ -1,26 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { GoogleBusinessLocation, GoogleBusinessStatus } from "../api/types";
+import type { GoogleBusinessLocation, GoogleBusinessStatus, InstagramStatus } from "../api/types";
 import { ButtonSpinner } from "../components/Loader";
 
 const card: React.CSSProperties = { border: "1px solid var(--border)", borderRadius: "var(--radius-card)", padding: 20, marginTop: 16, background: "var(--bg-card)", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" };
 const btn: React.CSSProperties = { padding: "8px 14px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--text)", color: "var(--text-inverse)", cursor: "pointer" };
 const btnGhost: React.CSSProperties = { ...btn, background: "var(--bg-card)", color: "var(--text)" };
-const input: React.CSSProperties = { padding: 9, borderRadius: 8, border: "1px solid var(--border)", fontSize: 14 };
 const pill = (ok: boolean): React.CSSProperties => ({ display: "inline-block", padding: "2px 10px", borderRadius: 999, fontSize: 12, fontWeight: 600, background: ok ? "var(--success-bg)" : "var(--danger-bg)", color: ok ? "var(--success)" : "var(--danger)", border: `1px solid ${ok ? "var(--success-border)" : "var(--danger-border)"}` });
-
-function shortMid(t: string): string {
-  if (t.startsWith("seen ")) return `seen ${t.slice(5, 5 + 12)}…`;
-  return t.length > 60 ? `${t.slice(0, 60)}…` : t;
-}
 
 export function IntegrationsPage() {
   const [params, setParams] = useSearchParams();
   const shopifyResult = params.get("shopify");
   const shopParam = params.get("shop");
   const googleResult = params.get("google");
-  const googleReason = params.get("reason");
+  const instagramResult = params.get("instagram");
+  const instagramAccounts = params.get("accounts");
+  const reason = params.get("reason");
   const [status, setStatus] = useState<{ connected: boolean; shop: string | null; configured: boolean } | null>(null);
   const [shop, setShop] = useState("");
   const [msg, setMsg] = useState("");
@@ -39,14 +35,14 @@ export function IntegrationsPage() {
   }
   useEffect(() => { void load(); }, []);
   useEffect(() => {
-    if (shopifyResult || googleResult) {
+    if (shopifyResult || googleResult || instagramResult) {
       const t = setTimeout(() => {
-        ["shopify", "shop", "google", "reason"].forEach((k) => params.delete(k));
+        ["shopify", "shop", "google", "instagram", "accounts", "reason"].forEach((k) => params.delete(k));
         setParams(params, { replace: true });
       }, 8000);
       return () => clearTimeout(t);
     }
-  }, [shopifyResult, googleResult]);
+  }, [shopifyResult, googleResult, instagramResult]);
 
   async function connect(e: React.FormEvent) {
     e.preventDefault();
@@ -89,7 +85,18 @@ export function IntegrationsPage() {
       )}
       {googleResult === "error" && (
         <div style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)", borderRadius: 10, padding: "12px 16px", marginTop: 12 }}>
-          ❌ Google connection failed{googleReason ? ` — ${googleReason}` : ""}. Please try Connect again.
+          ❌ Google connection failed{reason ? ` — ${reason}` : ""}. Please try Connect again.
+        </div>
+      )}
+      {instagramResult === "connected" && (
+        <div style={{ background: "var(--success-bg)", border: "1px solid var(--success-border)", color: "var(--success)", borderRadius: 10, padding: "12px 16px", marginTop: 12 }}>
+          ✅ Instagram connected — {instagramAccounts ?? "your"} account{instagramAccounts === "1" ? "" : "s"} ready.
+          DMs now land in the <Link to="/instagram">Instagram Inbox</Link>.
+        </div>
+      )}
+      {instagramResult === "error" && (
+        <div style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)", borderRadius: 10, padding: "12px 16px", marginTop: 12 }}>
+          ❌ Instagram connection failed{reason ? ` — ${reason}` : ""}. Please try Connect again.
         </div>
       )}
       <section style={card}>
@@ -144,11 +151,6 @@ export function IntegrationsPage() {
         <GoogleBusinessCard />
       </section>
       <section style={card}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <h2 style={{ margin: 0 }}>📸 Instagram</h2>
-          <span style={pill(true)}>● Webhook live</span>
-        </div>
-        <p style={{ color: "var(--text-muted)" }}>DMs arrive as events below. Click any sender ID to load it into the reply box.</p>
         <InstagramCard />
       </section>
     </div>
@@ -271,63 +273,93 @@ function GoogleBusinessCard() {
 }
 
 function InstagramCard() {
-  const [events, setEvents] = useState<{ senderId: string; text: string; receivedAt: string }[]>([]);
-  const [to, setTo] = useState("");
-  const [text, setText] = useState("");
+  const [status, setStatus] = useState<InstagramStatus | null>(null);
+  const [busy, setBusy] = useState<"connect" | "disconnect" | null>(null);
   const [msg, setMsg] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [sending, setSending] = useState(false);
+
   async function load() {
-    setLoading(true);
     try {
-      const d = await api<{ events: typeof events }>("/api/v1/integrations/instagram/events");
-      setEvents(d.events ?? []);
-    } catch { setMsg("Load failed — log in again"); }
-    finally { setLoading(false); }
+      setStatus(await api<InstagramStatus>("/api/v1/integrations/instagram/status"));
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Could not reach API — please log in again");
+    }
   }
   useEffect(() => { void load(); }, []);
-  async function send(e: React.FormEvent) {
-    e.preventDefault(); setMsg(""); setSending(true);
+
+  async function connect() {
+    setBusy("connect"); setMsg("");
     try {
-      await api("/api/v1/integrations/instagram/send", { method: "POST", body: JSON.stringify({ to, text }) });
-      setMsg("Sent ✓"); setText("");
-    } catch (err) { setMsg(err instanceof Error ? err.message : "Send failed"); }
-    finally { setSending(false); }
+      const data = await api<{ loginUrl: string }>("/api/v1/integrations/instagram/connect", { method: "POST" });
+      window.location.href = data.loginUrl;
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Connect failed");
+      setBusy(null);
+    }
   }
-  async function copy(id: string) {
-    try { await navigator.clipboard.writeText(id); setMsg(`Copied ${id}`); } catch { setTo(id); }
+
+  async function disconnect() {
+    setBusy("disconnect");
+    try { await api("/api/v1/integrations/instagram/disconnect", { method: "DELETE" }); } catch { /* ignore */ }
+    setBusy(null);
+    void load();
   }
+
+  const connected = !!status?.connected;
+  const accounts = status?.accounts ?? [];
+
   return (
-    <div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <h3 style={{ margin: 0 }}>Recent DMs</h3>
-        <button onClick={() => void load()} disabled={loading}>{loading && <ButtonSpinner />}{loading ? "Loading…" : "Refresh"}</button>
-        <span style={{ color: "var(--text-subtle)", fontSize: 12 }}>{events.length} events</span>
+    <>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <h2 style={{ margin: 0 }}>📸 Instagram</h2>
+        {status && <span style={pill(connected)}>● {connected ? "Connected" : "Not connected"}</span>}
       </div>
-      {events.length === 0 ? (
-        <p style={{ color: "var(--text-muted)", fontSize: 14 }}>No DMs yet — DM your Business account, then Refresh.</p>
-      ) : (
-        <div style={{ maxHeight: 260, overflowY: "auto", border: "1px solid var(--bg-subtle)", borderRadius: 10, marginTop: 8 }}>
-          {events.map((e, i) => {
-            const isRead = e.text.startsWith("seen ");
-            return (
-              <div key={i} style={{ display: "flex", gap: 10, alignItems: "baseline", padding: "8px 12px", borderTop: i ? "1px solid var(--bg-subtle)" : "none", fontSize: 13 }}>
-                <button title="Use as reply recipient" onClick={() => setTo(e.senderId)} style={{ ...btnGhost, padding: "2px 8px", fontFamily: "monospace", fontSize: 12, whiteSpace: "nowrap" }}>{e.senderId}</button>
-                <span style={{ flex: 1, color: isRead ? "var(--text-subtle)" : "var(--text)" }}>{isRead ? "👁 " + shortMid(e.text) : e.text || "(no text — receipt)"}</span>
-                <span style={{ color: "var(--text-subtle)", fontSize: 12, whiteSpace: "nowrap" }}>{new Date(e.receivedAt).toLocaleString()}</span>
-                <button title="Copy ID" onClick={() => void copy(e.senderId)} style={{ ...btnGhost, padding: "2px 8px", fontSize: 12 }}>⧉</button>
-              </div>
-            );
-          })}
-        </div>
+      <p style={{ color: "var(--text-muted)" }}>
+        Connect with Meta&apos;s Instagram API with Unified Login. Clients sign in with Instagram or Facebook
+        and pick a business portfolio — no Facebook Page required. DMs land in a separate Instagram Inbox.
+      </p>
+      {status && !status.configured && (
+        <p style={{ color: "var(--warning)" }}>
+          Backend missing META_APP_ID / META_APP_SECRET / INSTAGRAM_CONFIG_ID — set them in the API .env first.
+        </p>
       )}
-      <form onSubmit={send} style={{ display: "flex", gap: 8, marginTop: 12 }}>
-        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="Click a sender ID above ↑" title="IG-scoped user ID of the DM sender — click any sender chip above to fill" style={{ ...input, width: 200, fontFamily: "monospace" }} />
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Reply text" style={{ ...input, flex: 1 }} />
-        <button style={btn} type="submit" disabled={!to || !text || sending}>{sending && <ButtonSpinner />}{sending ? "Sending…" : "Send"}</button>
-      </form>
-      <p style={{ color: "var(--text-subtle)", fontSize: 12 }}>IG user ID = the number chip on each log row (the DM sender). Click it to fill this box, then Send.</p>
+      {connected ? (
+        <div>
+          <p style={{ margin: "0 0 8px" }}>
+            {accounts.length} Instagram account{accounts.length === 1 ? "" : "s"} connected
+            {status?.tokenExpiresAt ? ` · token expires ${new Date(status.tokenExpiresAt).toLocaleDateString()}` : ""}
+          </p>
+          {accounts.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
+              {accounts.map((a) => (
+                <span
+                  key={a.igUserId}
+                  style={{ fontSize: 12, padding: "3px 10px", borderRadius: 999, background: "var(--bg-subtle)", color: "var(--text)", border: "1px solid var(--border)" }}
+                  title={a.subscribed ? "Webhooks subscribed" : "Webhook subscription pending — reconnect"}
+                >
+                  {a.username ? `@${a.username}` : a.name ?? a.igUserId}
+                  {a.subscribed === false ? " ⚠" : ""}
+                </span>
+              ))}
+            </div>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Link to="/instagram" style={{ ...btnGhost, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+              Open Instagram Inbox →
+            </Link>
+            <button style={btnGhost} onClick={() => void connect()} disabled={!!busy}>
+              {busy === "connect" && <ButtonSpinner />}{busy === "connect" ? "Redirecting…" : "Reconnect"}
+            </button>
+            <button style={btnGhost} onClick={() => void disconnect()} disabled={!!busy}>
+              {busy === "disconnect" && <ButtonSpinner />}{busy === "disconnect" ? "Working…" : "Disconnect"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button style={btn} onClick={() => void connect()} disabled={!!busy || !status?.configured}>
+          {busy === "connect" && <ButtonSpinner />}{busy === "connect" ? "Redirecting…" : "Connect Instagram"}
+        </button>
+      )}
       {msg && <p>{msg}</p>}
-    </div>
+    </>
   );
 }

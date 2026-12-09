@@ -149,6 +149,51 @@ export interface DashboardSummary {
   whatsapp: (WhatsappAccount & { connected: boolean }) | null;
 }
 
+export interface InstagramAccount {
+  igUserId: string;
+  username: string | null;
+  name: string | null;
+  profilePicUrl: string | null;
+  status?: string;
+  subscribed?: boolean;
+}
+
+export interface InstagramStatus {
+  configured: boolean;
+  connected: boolean;
+  tokenExpiresAt: string | null;
+  accounts: InstagramAccount[];
+}
+
+export interface InstagramConversation {
+  id: string;
+  igUserId: string;
+  username: string | null;
+  name: string | null;
+  lastMessageText: string | null;
+  lastMessageAt: string | null;
+  unreadCount: number;
+  status: string;
+  account: {
+    igUserId: string;
+    username: string | null;
+    name: string | null;
+    profilePicUrl: string | null;
+  };
+}
+
+export interface InstagramMessage {
+  id: string;
+  conversationId: string;
+  igMessageId: string | null;
+  direction: "INBOUND" | "OUTBOUND";
+  messageType: string;
+  textContent: string | null;
+  status: string;
+  messageTimestamp: string | null;
+  createdAt: string;
+}
+
 export interface GoogleBusinessStatus {
   configured: boolean;
   connected: boolean;

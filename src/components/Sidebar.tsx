@@ -17,6 +17,7 @@ import {
   Star,
   Images,
   ClipboardList,
+  MessageCircle,
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
@@ -27,6 +28,7 @@ const SECTIONS = [
     links: [
       { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { to: "/inbox", label: "Live Inbox", icon: MessageSquare },
+      { to: "/instagram", label: "Instagram Inbox", icon: MessageCircle },
     ],
   },
   {
