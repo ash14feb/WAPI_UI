@@ -274,7 +274,7 @@ function GoogleBusinessCard() {
 
 function InstagramCard() {
   const [status, setStatus] = useState<InstagramStatus | null>(null);
-  const [busy, setBusy] = useState<"connect" | "disconnect" | null>(null);
+  const [busy, setBusy] = useState<"connect" | "disconnect" | "resubscribe" | null>(null);
   const [msg, setMsg] = useState("");
 
   async function load() {
@@ -304,6 +304,23 @@ function InstagramCard() {
     void load();
   }
 
+  async function resubscribe() {
+    setBusy("resubscribe"); setMsg("");
+    try {
+      const r = await api<{ accounts: number; subscribed: number }>("/api/v1/integrations/instagram/resubscribe", { method: "POST" });
+      setMsg(
+        r.subscribed === r.accounts
+          ? `Webhooks re-subscribed for all ${r.accounts} account${r.accounts === 1 ? "" : "s"} — DMs and comments are enabled ✓`
+          : `Subscribed ${r.subscribed} of ${r.accounts} account${r.accounts === 1 ? "" : "s"} — DM-only fallback used where comments permission is missing.`,
+      );
+      await load();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Resubscribe failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const connected = !!status?.connected;
   const accounts = status?.accounts ?? [];
 
@@ -315,7 +332,8 @@ function InstagramCard() {
       </div>
       <p style={{ color: "var(--text-muted)" }}>
         Connect with Meta&apos;s Instagram API with Unified Login. Clients sign in with Instagram or Facebook
-        and pick a business portfolio — no Facebook Page required. DMs land in a separate Instagram Inbox.
+        and pick a business portfolio — no Facebook Page required. DMs land in a separate Instagram Inbox and
+        post comments land in Instagram Comments.
       </p>
       {status && !status.configured && (
         <p style={{ color: "var(--warning)" }}>
@@ -346,6 +364,12 @@ function InstagramCard() {
             <Link to="/instagram" style={{ ...btnGhost, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
               Open Instagram Inbox →
             </Link>
+            <Link to="/comments" style={{ ...btnGhost, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+              Comments →
+            </Link>
+            <button style={btnGhost} onClick={() => void resubscribe()} disabled={!!busy} title="Re-apply webhook subscriptions (DMs + comments)">
+              {busy === "resubscribe" && <ButtonSpinner />}{busy === "resubscribe" ? "Subscribing…" : "Resubscribe"}
+            </button>
             <button style={btnGhost} onClick={() => void connect()} disabled={!!busy}>
               {busy === "connect" && <ButtonSpinner />}{busy === "connect" ? "Redirecting…" : "Reconnect"}
             </button>

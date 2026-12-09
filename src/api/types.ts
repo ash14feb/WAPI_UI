@@ -194,6 +194,26 @@ export interface InstagramMessage {
   createdAt: string;
 }
 
+export interface InstagramComment {
+  id: string;
+  igCommentId: string;
+  mediaId: string | null;
+  mediaProductType: string | null;
+  parentId: string | null;
+  fromIgUserId: string | null;
+  fromUsername: string | null;
+  text: string | null;
+  status: string;
+  commentedAt: string | null;
+  createdAt: string;
+  account: {
+    igUserId: string;
+    username: string | null;
+    name: string | null;
+    profilePicUrl: string | null;
+  };
+}
+
 export interface GoogleBusinessStatus {
   configured: boolean;
   connected: boolean;

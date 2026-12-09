@@ -29,6 +29,7 @@ const SECTIONS = [
       { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { to: "/inbox", label: "Live Inbox", icon: MessageSquare },
       { to: "/instagram", label: "Instagram Inbox", icon: MessageCircle },
+      { to: "/comments", label: "Instagram Comments", icon: MessageSquare },
     ],
   },
   {

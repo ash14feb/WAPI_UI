@@ -353,6 +353,9 @@ export function InstagramInboxPage() {
                       className="bubble-meta"
                       title={m.messageTimestamp ? new Date(m.messageTimestamp).toLocaleString() : m.status}
                     >
+                      {m.direction === "OUTBOUND" && (
+                        <span style={{ fontWeight: 600 }}>{m.status === "READ" ? "Seen · " : "Sent · "}</span>
+                      )}
                       <span>{timeAgo(m.messageTimestamp)}</span>
                     </div>
                   </div>
