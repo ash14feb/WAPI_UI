@@ -55,6 +55,10 @@ export function InstagramCommentsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [replyFor, setReplyFor] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
+  const [replyError, setReplyError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(
@@ -89,6 +93,25 @@ export function InstagramCommentsPage() {
     const timer = setInterval(() => void load(true), POLL_MS);
     return () => clearInterval(timer);
   }, [load]);
+
+  async function submitReply(commentId: string) {
+    if (!replyText.trim() || sendingReply) return;
+    setSendingReply(true);
+    setReplyError(null);
+    try {
+      await api(`/api/v1/integrations/instagram/comments/${commentId}/reply`, {
+        method: "POST",
+        body: JSON.stringify({ message: replyText.trim() }),
+      });
+      setReplyFor(null);
+      setReplyText("");
+      await load(true);
+    } catch (err) {
+      setReplyError(err instanceof ApiError ? err.message : "Failed to post reply");
+    } finally {
+      setSendingReply(false);
+    }
+  }
 
   const term = search.trim().toLowerCase();
   const filtered = term
@@ -136,8 +159,8 @@ export function InstagramCommentsPage() {
         </button>
       </div>
       <p style={{ color: "var(--text-muted)", marginTop: 4 }}>
-        Post and live comments from your connected Instagram professional accounts. Replies and DMs stay in the{" "}
-        <Link to="/instagram">Instagram Inbox</Link>.
+        Post and live comments from your connected Instagram professional accounts. Reply publicly here; DMs stay
+        in the <Link to="/instagram">Instagram Inbox</Link>.
       </p>
 
       {error && (
@@ -207,6 +230,7 @@ export function InstagramCommentsPage() {
             {filtered.map((c) => {
               const author = authorName(c);
               const initial = (c.fromUsername ?? "?").replace("@", "").charAt(0).toUpperCase();
+              const isBusiness = !!c.fromIgUserId && c.fromIgUserId === c.account.igUserId;
               return (
                 <li
                   key={c.id}
@@ -265,7 +289,110 @@ export function InstagramCommentsPage() {
                           reply
                         </span>
                       )}
+                      {isBusiness && (
+                        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--brand-teal)", background: "var(--accent-light)", padding: "2px 8px", borderRadius: 999 }}>
+                          your reply
+                        </span>
+                      )}
                     </div>
+
+                    {!isBusiness && (
+                      <div style={{ marginTop: 8 }}>
+                        {replyFor === c.id ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                            <textarea
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              rows={2}
+                              maxLength={2200}
+                              placeholder="Write a public reply…"
+                              style={{
+                                width: "100%",
+                                padding: "8px 10px",
+                                borderRadius: 8,
+                                border: "1px solid var(--border)",
+                                background: "var(--bg-card)",
+                                color: "var(--text)",
+                                resize: "vertical",
+                                boxSizing: "border-box",
+                                fontFamily: "inherit",
+                                fontSize: 13,
+                              }}
+                            />
+                            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                              <button
+                                type="button"
+                                onClick={() => void submitReply(c.id)}
+                                disabled={sendingReply || !replyText.trim()}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  padding: "6px 14px",
+                                  borderRadius: 8,
+                                  border: "1px solid var(--brand-teal)",
+                                  background: "var(--brand-teal)",
+                                  color: "#fff",
+                                  cursor: sendingReply || !replyText.trim() ? "default" : "pointer",
+                                  opacity: sendingReply || !replyText.trim() ? 0.6 : 1,
+                                  fontWeight: 600,
+                                  fontSize: 12,
+                                }}
+                              >
+                                {sendingReply && <ButtonSpinner />}
+                                {sendingReply ? "Posting…" : "Post reply"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyFor(null);
+                                  setReplyText("");
+                                  setReplyError(null);
+                                }}
+                                disabled={sendingReply}
+                                style={{
+                                  padding: "6px 14px",
+                                  borderRadius: 8,
+                                  border: "1px solid var(--border)",
+                                  background: "var(--bg-card)",
+                                  color: "var(--text)",
+                                  cursor: sendingReply ? "default" : "pointer",
+                                  fontSize: 12,
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                                Posts publicly on Instagram
+                              </span>
+                            </div>
+                            {replyError && (
+                              <div style={{ fontSize: 12, color: "var(--danger)" }}>{replyError}</div>
+                            )}
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplyFor(c.id);
+                              setReplyText("");
+                              setReplyError(null);
+                            }}
+                            style={{
+                              padding: 0,
+                              border: "none",
+                              background: "transparent",
+                              color: "var(--brand-teal)",
+                              cursor: "pointer",
+                              fontSize: 12,
+                              fontWeight: 700,
+                            }}
+                          >
+                            Reply
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </li>
               );
