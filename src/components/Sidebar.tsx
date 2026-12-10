@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { useUnreadCounts } from "../inbox/useUnreadCounts";
 import logoUrl from "../../public/unifylead-logo.png";
 import {
   LayoutDashboard,
@@ -68,6 +69,7 @@ interface SidebarProps {
 export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onToggleCollapse }: SidebarProps) {
   const { user, tenant, logout } = useAuth();
   const navigate = useNavigate();
+  const unread = useUnreadCounts();
 
   function handleLogout() {
     onClose?.();
@@ -119,6 +121,8 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
             <ul className="side-section-links">
               {section.links.map((l) => {
                 const Icon = l.icon;
+                const badge =
+                  l.to === "/inbox" && unread && unread.total > 0 ? unread.total : null;
                 return (
                   <li key={l.to}>
                     <NavLink
@@ -132,6 +136,11 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
                         <Icon size={18} />
                       </span>
                       <span className="side-label">{l.label}</span>
+                      {badge !== null && (
+                        <span className="side-badge" title={`${badge} unread messages`}>
+                          {badge > 99 ? "99+" : badge}
+                        </span>
+                      )}
                     </NavLink>
                   </li>
                 );

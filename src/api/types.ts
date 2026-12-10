@@ -141,6 +141,13 @@ export interface CreatedApiKey {
   key: string;
 }
 
+export interface UnreadCounts {
+  whatsapp: number;
+  instagram: number;
+  facebook: number;
+  total: number;
+}
+
 export interface DashboardSummary {
   messagesToday: number;
   deliveredToday: number;
@@ -153,6 +160,7 @@ export interface DashboardSummary {
     facebook: { messages: number; comments: number };
     googleReviews: number;
   };
+  unread?: UnreadCounts;
 }
 
 export interface StoreInvite {

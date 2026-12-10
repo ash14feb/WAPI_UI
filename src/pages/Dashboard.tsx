@@ -57,6 +57,11 @@ function StatCard({ label, value, sub, to, theme, icon: Icon, trend }: StatCardP
   );
 }
 
+function unreadLabel(count: number | undefined): string | null {
+  if (!count || count <= 0) return null;
+  return count > 99 ? "99+" : String(count);
+}
+
 export function DashboardPage() {
   const { tenant } = useAuth();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -91,6 +96,7 @@ export function DashboardPage() {
       : 98;
 
   const platforms = summary?.platforms;
+  const unread = summary?.unread;
 
   return (
     <div className="page page-wide">
@@ -256,7 +262,14 @@ export function DashboardPage() {
                   <div className="platform-name">WhatsApp</div>
                   <div className="platform-sub">Cloud API messages</div>
                 </div>
-                <ArrowUpRight size={15} className="platform-arrow" />
+                <div className="platform-card-tail">
+                  {unreadLabel(unread?.whatsapp) && (
+                    <span className="platform-unread" title={`${unread?.whatsapp} unread WhatsApp messages`}>
+                      {unreadLabel(unread?.whatsapp)}
+                    </span>
+                  )}
+                  <ArrowUpRight size={15} className="platform-arrow" />
+                </div>
               </div>
               <div className="platform-metrics">
                 <div>
@@ -279,7 +292,14 @@ export function DashboardPage() {
                   <div className="platform-name">Instagram</div>
                   <div className="platform-sub">DMs and post comments</div>
                 </div>
-                <ArrowUpRight size={15} className="platform-arrow" />
+                <div className="platform-card-tail">
+                  {unreadLabel(unread?.instagram) && (
+                    <span className="platform-unread" title={`${unread?.instagram} unread Instagram messages`}>
+                      {unreadLabel(unread?.instagram)}
+                    </span>
+                  )}
+                  <ArrowUpRight size={15} className="platform-arrow" />
+                </div>
               </div>
               <div className="platform-metrics">
                 <div>
@@ -302,7 +322,14 @@ export function DashboardPage() {
                   <div className="platform-name">Facebook</div>
                   <div className="platform-sub">Messenger and Page comments</div>
                 </div>
-                <ArrowUpRight size={15} className="platform-arrow" />
+                <div className="platform-card-tail">
+                  {unreadLabel(unread?.facebook) && (
+                    <span className="platform-unread" title={`${unread?.facebook} unread Facebook messages`}>
+                      {unreadLabel(unread?.facebook)}
+                    </span>
+                  )}
+                  <ArrowUpRight size={15} className="platform-arrow" />
+                </div>
               </div>
               <div className="platform-metrics">
                 <div>
