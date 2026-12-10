@@ -67,7 +67,7 @@ function maskId(val: string | null): string {
 }
 
 function widgetSnippet(siteKey: string): string {
-  return `<script src="${API_URL.replace(/\/$/, "")}/widget.js" data-site-key="${siteKey}" async></script>`;
+  return `<script src="${API_URL.replace(/\/$/, "")}/api/widget.js" data-site-key="${siteKey}" async></script>`;
 }
 
 declare global {
