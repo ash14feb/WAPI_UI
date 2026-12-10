@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError } from "../api/client";
-import type { InviteContact, MessageTemplate, StoreInvite } from "../api/types";
+import type {
+  InviteContact,
+  MessageTemplate,
+  ReviewFeedback,
+  ReviewInvite,
+  StoreInvite,
+} from "../api/types";
 import { ButtonSpinner, LoadingSpinner } from "../components/Loader";
 import {
   Check,
@@ -11,11 +17,12 @@ import {
   Plus,
   QrCode,
   RefreshCw,
+  Star,
   Trash2,
   Users,
 } from "lucide-react";
 
-type Tab = "codes" | "contacts";
+type Tab = "codes" | "contacts" | "reviews";
 
 function statusBadge(status: string): string {
   switch (status) {
@@ -35,6 +42,15 @@ export function StoreInviteQRPage() {
   const [invites, setInvites] = useState<StoreInvite[]>([]);
   const [contacts, setContacts] = useState<InviteContact[]>([]);
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
+  const [reviews, setReviews] = useState<ReviewInvite[]>([]);
+  const [reviewName, setReviewName] = useState("");
+  const [googleReviewUrl, setGoogleReviewUrl] = useState("");
+  const [creatingReview, setCreatingReview] = useState(false);
+  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
+  const [copiedReviewId, setCopiedReviewId] = useState<string | null>(null);
+  const [openFeedbackId, setOpenFeedbackId] = useState<string | null>(null);
+  const [feedbackByInvite, setFeedbackByInvite] = useState<Record<string, ReviewFeedback[]>>({});
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -57,6 +73,11 @@ export function StoreInviteQRPage() {
     setContacts(data.contacts ?? []);
   }, []);
 
+  const loadReviews = useCallback(async () => {
+    const data = await api<{ invites: ReviewInvite[] }>("/api/v1/review-invites");
+    setReviews(data.invites ?? []);
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -64,6 +85,7 @@ export function StoreInviteQRPage() {
         api<MessageTemplate[]>("/api/v1/whatsapp/templates").catch(() => [] as MessageTemplate[]),
         loadInvites(),
         loadContacts(),
+        loadReviews().catch(() => undefined),
       ]);
       setTemplates(Array.isArray(tpls) ? tpls : []);
       setError(null);
@@ -72,7 +94,7 @@ export function StoreInviteQRPage() {
     } finally {
       setLoading(false);
     }
-  }, [loadInvites, loadContacts]);
+  }, [loadInvites, loadContacts, loadReviews]);
 
   useEffect(() => {
     void load();
@@ -154,6 +176,82 @@ export function StoreInviteQRPage() {
     }
   }
 
+  async function onCreateReview(e: FormEvent) {
+    e.preventDefault();
+    const trimmedName = reviewName.trim();
+    const trimmedUrl = googleReviewUrl.trim();
+    if (!trimmedName) {
+      setError("Give the review QR a name first.");
+      return;
+    }
+    if (!/^https:\/\//i.test(trimmedUrl)) {
+      setError("Paste the Google review link starting with https://");
+      return;
+    }
+    setCreatingReview(true);
+    setError(null);
+    try {
+      await api<ReviewInvite>("/api/v1/review-invites", {
+        method: "POST",
+        body: JSON.stringify({ name: trimmedName, googleReviewUrl: trimmedUrl }),
+      });
+      setReviewName("");
+      setGoogleReviewUrl("");
+      setNotice(`Review QR created for “${trimmedName}”.`);
+      await loadReviews();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to create the review QR");
+    } finally {
+      setCreatingReview(false);
+    }
+  }
+
+  async function onDeleteReview(invite: ReviewInvite) {
+    if (!window.confirm(`Delete “${invite.name}”? Its QR code and ${invite.feedbackCount} feedback entries will be removed.`)) {
+      return;
+    }
+    setDeletingReviewId(invite.id);
+    setError(null);
+    try {
+      await api(`/api/v1/review-invites/${invite.id}`, { method: "DELETE" });
+      await loadReviews();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to delete the review QR");
+    } finally {
+      setDeletingReviewId(null);
+    }
+  }
+
+  async function copyReviewLink(invite: ReviewInvite) {
+    try {
+      await navigator.clipboard.writeText(invite.publicUrl);
+      setCopiedReviewId(invite.id);
+      window.setTimeout(() => setCopiedReviewId((id) => (id === invite.id ? null : id)), 2000);
+    } catch {
+      setError("Could not copy the link. Select it manually.");
+    }
+  }
+
+  async function toggleFeedback(invite: ReviewInvite) {
+    if (openFeedbackId === invite.id) {
+      setOpenFeedbackId(null);
+      return;
+    }
+    setOpenFeedbackId(invite.id);
+    if (feedbackByInvite[invite.id]) return;
+    setFeedbackLoading(true);
+    try {
+      const data = await api<{ feedback: ReviewFeedback[] }>(
+        `/api/v1/review-invites/${invite.id}/feedback`,
+      );
+      setFeedbackByInvite((prev) => ({ ...prev, [invite.id]: data.feedback ?? [] }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to load review feedback");
+    } finally {
+      setFeedbackLoading(false);
+    }
+  }
+
   return (
     <div className="page page-wide">
       <header className="page-header">
@@ -224,6 +322,16 @@ export function StoreInviteQRPage() {
         >
           <Users size={15} /> Invite Contacts
           <span className="seg-count">{contacts.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "reviews"}
+          className={`seg-tab${tab === "reviews" ? " active" : ""}`}
+          onClick={() => setTab("reviews")}
+        >
+          <Star size={15} /> Review QR
+          <span className="seg-count">{reviews.length}</span>
         </button>
       </div>
 
@@ -416,6 +524,151 @@ export function StoreInviteQRPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {tab === "reviews" && (
+        <>
+          <div className="card invite-create-card">
+            <h2 style={{ marginTop: 0 }}>
+              <Star size={18} color="var(--brand-teal)" />
+              <span>Create a review QR</span>
+            </h2>
+            <p className="muted small" style={{ marginTop: 0 }}>
+              Customers scan the QR and rate 1–5 stars. Ratings of 4–5 are sent straight to your
+              Google review page; ratings of 1–3 are kept private here so your team can follow up.
+            </p>
+            <form className="invite-form" onSubmit={onCreateReview}>
+              <label>
+                <span>Review QR name *</span>
+                <input
+                  value={reviewName}
+                  onChange={(e) => setReviewName(e.target.value)}
+                  maxLength={120}
+                  placeholder="e.g. Google Reviews — Main Branch"
+                  required
+                />
+              </label>
+              <label>
+                <span>Google review link *</span>
+                <input
+                  type="url"
+                  value={googleReviewUrl}
+                  onChange={(e) => setGoogleReviewUrl(e.target.value)}
+                  maxLength={2000}
+                  placeholder="https://g.page/r/…/review"
+                  required
+                />
+              </label>
+              <div className="invite-form-actions">
+                <button type="submit" className="primary-btn" disabled={creatingReview}>
+                  {creatingReview ? <ButtonSpinner /> : <QrCode size={16} />}
+                  <span>{creatingReview ? "Creating…" : "Create review QR"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {reviews.length === 0 ? (
+            <div className="card center muted" style={{ padding: "3rem 1.5rem", flexDirection: "column", gap: "0.5rem" }}>
+              <Star size={36} color="var(--border)" />
+              <strong>No review QR codes yet</strong>
+              <span className="small">Add your Google review link above and print the QR at the counter.</span>
+            </div>
+          ) : (
+            <div className="invite-grid">
+              {reviews.map((invite) => {
+                const feedback = feedbackByInvite[invite.id] ?? [];
+                return (
+                  <div key={invite.id} className="card invite-card">
+                    <img
+                      src={invite.qrDataUrl}
+                      alt={`Review QR code for ${invite.name}`}
+                      className="invite-qr"
+                      width={180}
+                      height={180}
+                    />
+                    <div className="invite-card-body">
+                      <div className="invite-card-title">
+                        <strong>{invite.name}</strong>
+                        <span className={`badge ${invite.lowRatingCount > 0 ? "badge-pending" : "badge-active"}`}>
+                          {invite.lowRatingCount} low rating{invite.lowRatingCount === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      <div className="invite-template-chip" title={invite.googleReviewUrl}>
+                        4–5★ → Google · 1–3★ private feedback
+                      </div>
+                      <div className="invite-link-row">
+                        <span className="invite-link ellipsis" title={invite.publicUrl}>
+                          {invite.publicUrl}
+                        </span>
+                        <button
+                          type="button"
+                          className="ghost-btn"
+                          onClick={() => void copyReviewLink(invite)}
+                          title="Copy public link"
+                        >
+                          {copiedReviewId === invite.id ? <Check size={14} /> : <Copy size={14} />}
+                        </button>
+                      </div>
+                      <div className="invite-card-actions">
+                        <a
+                          className="secondary-btn"
+                          href={invite.qrDataUrl}
+                          download={`review-qr-${invite.slug}.png`}
+                        >
+                          <Download size={14} />
+                          <span>Download</span>
+                        </a>
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          onClick={() => void toggleFeedback(invite)}
+                          title="View low-rating feedback"
+                        >
+                          <Star size={14} />
+                          <span>Feedback</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="danger-btn"
+                          onClick={() => void onDeleteReview(invite)}
+                          disabled={deletingReviewId === invite.id}
+                          title="Delete review QR"
+                        >
+                          {deletingReviewId === invite.id ? <ButtonSpinner /> : <Trash2 size={14} />}
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                      {openFeedbackId === invite.id && (
+                        <div style={{ marginTop: "0.5rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                          {feedbackLoading ? (
+                            <span className="muted small">Loading feedback…</span>
+                          ) : feedback.length === 0 ? (
+                            <span className="muted small">No low ratings yet.</span>
+                          ) : (
+                            feedback.map((f) => (
+                              <div key={f.id} style={{ borderTop: "1px solid var(--border)", paddingTop: "0.4rem" }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                                  <span className="badge badge-failed">{f.rating}★</span>
+                                  <strong className="small">{f.name ?? "Anonymous"}</strong>
+                                  <span className="muted tiny" style={{ marginLeft: "auto" }}>
+                                    {new Date(f.createdAt).toLocaleString()}
+                                  </span>
+                                </div>
+                                {f.comment && <p className="small" style={{ margin: "0.2rem 0" }}>{f.comment}</p>}
+                                {f.phoneNumber && <span className="muted tiny mono">{f.phoneNumber}</span>}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

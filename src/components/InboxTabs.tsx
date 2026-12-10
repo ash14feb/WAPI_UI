@@ -5,6 +5,7 @@ import {
   WhatsAppIcon,
 } from "./BrandIcons";
 import { LayoutGrid } from "lucide-react";
+import { useUnreadCounts } from "../inbox/useUnreadCounts";
 
 export type InboxPlatform =
   | "whatsapp"
@@ -55,23 +56,37 @@ const TABS: Array<{ id: InboxPlatform; label: string; href: string }> = [
 
 export function InboxTabs() {
   const active = useInboxPlatform();
+  const unread = useUnreadCounts();
+
+  const badgeFor = (id: InboxPlatform): number | null => {
+    if (!unread) return null;
+    if (id === "instagram-comments") return unread.instagramComments > 0 ? unread.instagramComments : null;
+    if (id === "facebook-comments") return unread.facebookComments > 0 ? unread.facebookComments : null;
+    return null;
+  };
 
   return (
     <div className="inbox-tabs" role="tablist" aria-label="Inbox platforms">
-      {TABS.map((tab) => (
-        <Link
-          key={tab.id}
-          to={tab.href}
-          role="tab"
-          aria-selected={active === tab.id}
-          className={`inbox-tab tab-${tab.id}${active === tab.id ? " active" : ""}`}
-        >
-          <span className="inbox-tab-icon">
-            <TabIcon platform={tab.id} />
-          </span>
-          <span className="inbox-tab-label">{tab.label}</span>
-        </Link>
-      ))}
+      {TABS.map((tab) => {
+        const badge = badgeFor(tab.id);
+        return (
+          <Link
+            key={tab.id}
+            to={tab.href}
+            role="tab"
+            aria-selected={active === tab.id}
+            className={`inbox-tab tab-${tab.id}${active === tab.id ? " active" : ""}`}
+          >
+            <span className="inbox-tab-icon">
+              <TabIcon platform={tab.id} />
+            </span>
+            <span className="inbox-tab-label">{tab.label}</span>
+            {badge !== null && (
+              <span className="inbox-tab-badge">{badge > 99 ? "99+" : badge}</span>
+            )}
+          </Link>
+        );
+      })}
     </div>
   );
 }

@@ -22,7 +22,7 @@ function displayName(c: FacebookConversation): string {
   if (c.name) return c.name;
   const full = [c.firstName, c.lastName].filter(Boolean).join(" ");
   if (full) return full;
-  return `PSID ${c.psid}`;
+  return `Messenger user •••${c.psid.slice(-4)}`;
 }
 
 function pageLabel(c: FacebookConversation): string {
@@ -347,7 +347,9 @@ export function FacebookInboxPage({ embedded = false }: { embedded?: boolean }) 
                     <strong style={{ fontSize: "1rem", color: "var(--text)" }}>{selectedName}</strong>
                   </div>
                   <div className="muted tiny" style={{ fontFamily: "var(--font-mono)" }}>
-                    PSID {selected?.psid ?? "…"}
+                    {selected?.name || selected?.firstName
+                      ? `Messenger ·•••${selected.psid.slice(-4)}`
+                      : `Messenger user •••${selected?.psid.slice(-4) ?? "…"}`}
                   </div>
                   {selected && (
                     <div className="tiny" style={{ color: "var(--brand-teal)", fontWeight: 700, marginTop: "0.15rem" }}>

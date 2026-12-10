@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { api, ApiError, uploadFile } from "../api/client";
 import { explainApiError } from "../api/errors";
 import { Modal } from "../components/Modal";
@@ -143,6 +144,7 @@ export function TemplatesPage() {
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<ExplainedError | null>(null);
@@ -227,6 +229,28 @@ export function TemplatesPage() {
       toast({ kind: "error", ...explained, duration: 12000 });
     } finally {
       setSyncing(false);
+    }
+  }
+
+  async function onSubmitDraft(t: MessageTemplate) {
+    if (submittingId) return;
+    setSubmittingId(t.id);
+    try {
+      await api(`/api/v1/whatsapp/templates/${t.id}/submit`, { method: "POST" });
+      toast({
+        kind: "success",
+        title: "Template submitted to Meta",
+        message: "It is now PENDING review. Click Sync from Meta to refresh its status.",
+      });
+      await load();
+    } catch (err) {
+      toast({
+        kind: "error",
+        ...explainApiError(err, { action: "Template was not submitted", fallback: "Meta rejected the request" }),
+        duration: 12000,
+      });
+    } finally {
+      setSubmittingId(null);
     }
   }
 
@@ -450,6 +474,10 @@ export function TemplatesPage() {
         </div>
 
         <div className="page-actions">
+          <Link className="secondary-btn" to="/ai-template" title="Generate a marketing template with AI">
+            <Sparkles size={15} />
+            <span>AI Generator</span>
+          </Link>
           <button
             className="secondary-btn"
             onClick={() => void onSync()}
@@ -573,6 +601,11 @@ export function TemplatesPage() {
                             <CheckCircle2 size={12} />
                             <span>Approved</span>
                           </span>
+                        ) : t.status === "DRAFT" ? (
+                          <span className="badge badge-pending" title="Saved draft — not yet submitted to Meta">
+                            <Clock size={12} />
+                            <span>Draft</span>
+                          </span>
                         ) : t.status === "PENDING" ? (
                           <span className="badge badge-pending">
                             <Clock size={12} />
@@ -586,21 +619,35 @@ export function TemplatesPage() {
                         )}
                       </td>
                       <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
-                        <button
-                          className="secondary-btn"
-                          style={{ padding: "0.35rem 0.75rem", fontSize: "0.75rem" }}
-                          onClick={() => {
-                            setPreviewLoadingId(t.id);
-                            setTimeout(() => {
-                              setPreviewT(t);
-                              setPreviewLoadingId(null);
-                            }, 120);
-                          }}
-                          disabled={isPreviewing}
-                        >
-                          {isPreviewing ? <ButtonSpinner size={13} /> : <Eye size={13} />}
-                          <span>{isPreviewing ? "Loading…" : "Preview"}</span>
-                        </button>
+                        <div style={{ display: "inline-flex", gap: "0.4rem" }}>
+                          {t.status === "DRAFT" && (
+                            <button
+                              className="primary-btn"
+                              style={{ padding: "0.35rem 0.75rem", fontSize: "0.75rem" }}
+                              onClick={() => void onSubmitDraft(t)}
+                              disabled={submittingId === t.id}
+                              title="Submit this draft to Meta for review"
+                            >
+                              {submittingId === t.id ? <ButtonSpinner size={13} /> : <Sparkles size={13} />}
+                              <span>{submittingId === t.id ? "Submitting…" : "Submit"}</span>
+                            </button>
+                          )}
+                          <button
+                            className="secondary-btn"
+                            style={{ padding: "0.35rem 0.75rem", fontSize: "0.75rem" }}
+                            onClick={() => {
+                              setPreviewLoadingId(t.id);
+                              setTimeout(() => {
+                                setPreviewT(t);
+                                setPreviewLoadingId(null);
+                              }, 120);
+                            }}
+                            disabled={isPreviewing}
+                          >
+                            {isPreviewing ? <ButtonSpinner size={13} /> : <Eye size={13} />}
+                            <span>{isPreviewing ? "Loading…" : "Preview"}</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

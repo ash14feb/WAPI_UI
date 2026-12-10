@@ -10,6 +10,19 @@ export function refreshUnreadCounts(): void {
   window.dispatchEvent(new Event(REFRESH_EVENT));
 }
 
+/** Mark all comment badges for a platform as seen (called when the comments page opens). */
+export async function markCommentsSeen(platform: "instagram" | "facebook"): Promise<void> {
+  try {
+    await api(`/api/v1/dashboard/comments/seen`, {
+      method: "POST",
+      body: JSON.stringify({ platform }),
+    });
+    refreshUnreadCounts();
+  } catch {
+    // badge cleanup is best-effort; the page still renders
+  }
+}
+
 export function useUnreadCounts(): UnreadCounts | null {
   const [counts, setCounts] = useState<UnreadCounts | null>(null);
 

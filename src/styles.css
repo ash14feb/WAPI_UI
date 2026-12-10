@@ -2392,6 +2392,18 @@ button:focus-visible, a:focus-visible {
 .inbox-tab.tab-facebook-comments.active { color: #166fe5; border-color: #166fe5; background: #eaf2ff; }
 .inbox-tab.tab-all.active { color: var(--brand-teal); border-color: var(--brand-teal); background: var(--accent-light); }
 
+.inbox-tab-badge {
+  min-width: 18px;
+  padding: 0 0.3rem;
+  border-radius: 9999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: center;
+}
+
 /* ==========================================================================
    Dashboard Channel Performance
    ========================================================================== */
@@ -2524,6 +2536,45 @@ button:focus-visible, a:focus-visible {
   font-weight: 800;
   line-height: 1.3;
   text-align: center;
+}
+
+.side-group-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.side-chevron {
+  margin-left: auto;
+  opacity: 0.65;
+  transition: transform 0.18s ease;
+}
+
+.side-group-toggle.open .side-chevron {
+  transform: rotate(180deg);
+}
+
+.side-subnav {
+  list-style: none;
+  margin: 0.125rem 0 0.25rem 0;
+  padding: 0 0 0 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.side-sub-link {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.side-sub-link .side-icon {
+  width: 18px;
+  height: 18px;
+  opacity: 0.85;
 }
 
 .app-shell.sidebar-collapsed .side-badge {
@@ -2929,6 +2980,46 @@ button:focus-visible, a:focus-visible {
   text-align: center;
 }
 
+.public-invite-form > label > input,
+.public-invite-form > label > textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  resize: vertical;
+}
+
+.review-stars {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.review-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem;
+  border: 0;
+  background: transparent;
+  color: #d1d5db;
+  cursor: pointer;
+  transition: transform 0.12s ease, color 0.12s ease;
+}
+
+.review-star:hover {
+  transform: scale(1.12);
+}
+
+.review-star.active {
+  color: #f59e0b;
+}
+
 @media (max-width: 1100px) {
   .platform-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -2952,5 +3043,197 @@ button:focus-visible, a:focus-visible {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Integrations */
+.integration-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+
+.integration-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--brand-accent);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  padding: 1.1rem 1.15rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.integration-card:hover,
+.integration-card:focus-within {
+  box-shadow: 0 10px 24px rgba(15, 42, 38, 0.12);
+  transform: translateY(-2px);
+}
+
+.integration-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.integration-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--brand-tint);
+  color: var(--brand-accent);
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+.integration-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.integration-card-title h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.integration-status {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.integration-status.on {
+  color: var(--success);
+}
+
+.integration-status.off {
+  color: var(--text-subtle);
+}
+
+.integration-desc {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  margin: 0;
+  transition: max-height 0.22s ease, opacity 0.22s ease, margin 0.22s ease;
+}
+
+.integration-card:hover .integration-desc,
+.integration-card:focus-within .integration-desc {
+  max-height: 140px;
+  opacity: 1;
+  margin: 0.65rem 0 0.25rem;
+}
+
+.integration-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.65rem;
+}
+
+.integration-form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.integration-form input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.integration-actions-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.integration-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.integration-chip {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.integration-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--border);
+}
+
+.integration-warning {
+  color: var(--warning);
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
+.integration-card--shopify {
+  --brand-accent: #7ab648;
+  --brand-tint: #eef7e3;
+}
+
+.integration-card--shopify .integration-logo {
+  background: #95bf47;
+  color: #fff;
+}
+
+.integration-card--google {
+  --brand-accent: #4285f4;
+  --brand-tint: #eaf1fd;
+}
+
+.integration-card--google .integration-logo {
+  background: #fff;
+}
+
+.integration-card--instagram {
+  --brand-accent: #dc2743;
+  --brand-tint: #fdeef3;
+}
+
+.integration-card--instagram .integration-logo {
+  background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+  color: #fff;
+}
+
+.integration-card--facebook {
+  --brand-accent: #1877f2;
+  --brand-tint: #e8f1fe;
+}
+
+.integration-card--facebook .integration-logo {
+  background: #1877f2;
+  color: #fff;
+}
+
+@media (hover: none) {
+  .integration-desc {
+    max-height: none;
+    opacity: 1;
+    margin: 0.65rem 0 0.25rem;
   }
 }

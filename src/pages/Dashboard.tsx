@@ -21,6 +21,7 @@ import {
   Plus,
   RefreshCw,
   Activity,
+  QrCode,
 } from "lucide-react";
 
 interface StatCardProps {
@@ -309,6 +310,16 @@ export function DashboardPage() {
               </div>
             </Link>
 
+            <Link to="/ai-template" className="quick-action-btn">
+              <div className="quick-action-icon">
+                <Sparkles size={17} />
+              </div>
+              <div>
+                <div>Create AI Template</div>
+                <div className="muted tiny">Generate a campaign template with AI</div>
+              </div>
+            </Link>
+
             <Link to="/contacts" className="quick-action-btn">
               <div className="quick-action-icon">
                 <Plus size={17} />
@@ -357,6 +368,15 @@ export function DashboardPage() {
               theme="purple"
               icon={Megaphone}
               trend="+2 this wk"
+            />
+            <StatCard
+              label="Store QR Contacts"
+              value={(summary.inviteContacts?.total ?? 0).toLocaleString()}
+              sub={`${summary.inviteContacts?.today ?? 0} today`}
+              to="/store-invite-qr"
+              theme="green"
+              icon={QrCode}
+              trend="qrs"
             />
           </div>
         </>

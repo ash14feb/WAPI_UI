@@ -145,6 +145,8 @@ export interface UnreadCounts {
   whatsapp: number;
   instagram: number;
   facebook: number;
+  instagramComments: number;
+  facebookComments: number;
   total: number;
 }
 
@@ -161,6 +163,7 @@ export interface DashboardSummary {
     googleReviews: number;
   };
   unread?: UnreadCounts;
+  inviteContacts?: { total: number; today: number };
 }
 
 export interface StoreInvite {
@@ -187,6 +190,25 @@ export interface InviteContact {
   createdAt: string;
   sentAt: string | null;
   invite: { id: string; name: string };
+}
+
+export interface ApiUsageLog {
+  id: string;
+  keyName: string;
+  keyPrefix: string;
+  method: string;
+  path: string;
+  statusCode: number;
+  durationMs: number;
+  ip: string | null;
+  userAgent: string | null;
+  recipientMasked: string | null;
+  createdAt: string;
+}
+
+export interface ApiUsagePage {
+  items: ApiUsageLog[];
+  nextCursor: string | null;
 }
 
 export interface PublicStoreInvite {
@@ -394,4 +416,60 @@ export interface GoogleMediaItem {
   sourceUrl?: string;
   dimensions?: { widthPx?: number; heightPx?: number };
   createTime?: string;
+}
+
+export interface ReviewInvite {
+  id: string;
+  name: string;
+  slug: string;
+  googleReviewUrl: string;
+  status: string;
+  createdAt: string;
+  publicUrl: string;
+  qrDataUrl: string;
+  feedbackCount: number;
+  lowRatingCount: number;
+}
+
+export interface ReviewFeedback {
+  id: string;
+  rating: number;
+  name: string | null;
+  phoneNumber: string | null;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface PublicReview {
+  name: string;
+  businessName: string;
+  googleReviewUrl: string;
+}
+
+export interface AiTemplateDraftButton {
+  type: "QUICK_REPLY" | "URL";
+  text: string;
+  url?: string;
+  example?: string;
+}
+
+export interface AiTemplateDraft {
+  name: string;
+  language: string;
+  category: "MARKETING";
+  headerText: string;
+  bodyText: string;
+  footerText: string;
+  examples: string[];
+  buttons: AiTemplateDraftButton[];
+}
+
+export interface AiTemplateDraftIssue {
+  field: string;
+  message: string;
+}
+
+export interface AiTemplateGenerationResult {
+  draft: AiTemplateDraft;
+  issues: AiTemplateDraftIssue[];
 }

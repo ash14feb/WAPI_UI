@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, asArray, API_URL } from "../api/client";
-import type { WhatsappAccount, ApiKeyRecord, CreatedApiKey } from "../api/types";
+import type { WhatsappAccount, ApiKeyRecord, CreatedApiKey, ApiUsageLog, ApiUsagePage } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useAccounts } from "../accounts/AccountContext";
-import { ShieldCheck, Eye, EyeOff, Building, Plus, KeyRound, Copy, Trash2, RefreshCw } from "lucide-react";
+import {
+  ShieldCheck,
+  Eye,
+  EyeOff,
+  Building,
+  Plus,
+  KeyRound,
+  Copy,
+  Trash2,
+  RefreshCw,
+  ChevronDown,
+  History,
+} from "lucide-react";
 
 const API_KEY_SCOPES: ReadonlyArray<{ value: string; label: string }> = [
   { value: "messages:send", label: "Send messages" },
@@ -138,6 +150,11 @@ export function SettingsPage() {
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
   const [apiKeyBusy, setApiKeyBusy] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
+  const [usageItems, setUsageItems] = useState<ApiUsageLog[]>([]);
+  const [usageCursor, setUsageCursor] = useState<string | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [usageError, setUsageError] = useState<string | null>(null);
   const canManageKeys = ["OWNER", "ADMIN"].includes((user?.role ?? "").toUpperCase());
   const docsUrl = API_URL ? `${API_URL.replace(/\/$/, "")}/api/public/docs` : "/api/public/docs";
 
@@ -160,6 +177,35 @@ export function SettingsPage() {
       setApiKeyError(err instanceof ApiError ? err.message : "Failed to load API keys");
     }
   }, [canManageKeys]);
+
+  const loadApiUsage = useCallback(
+    async (cursor?: string) => {
+      if (!canManageKeys) return;
+      setUsageLoading(true);
+      try {
+        const query = cursor
+          ? `?limit=25&cursor=${encodeURIComponent(cursor)}`
+          : "?limit=25";
+        const page = await api<ApiUsagePage>(`/api/v1/api-keys/usage${query}`);
+        setUsageItems((prev) => (cursor ? [...prev, ...page.items] : page.items));
+        setUsageCursor(page.nextCursor);
+        setUsageError(null);
+      } catch (err) {
+        setUsageError(err instanceof ApiError ? err.message : "Failed to load API usage");
+      } finally {
+        setUsageLoading(false);
+      }
+    },
+    [canManageKeys],
+  );
+
+  const toggleUsage = useCallback(() => {
+    setUsageOpen((open) => {
+      const next = !open;
+      if (next && usageItems.length === 0) void loadApiUsage();
+      return next;
+    });
+  }, [loadApiUsage, usageItems.length]);
 
   /** Embedded Signup: FB popup → session info (WABA/phone IDs) + code → backend exchange/subscribe/register. */
   const connectWhatsapp = useCallback(async () => {
@@ -709,6 +755,104 @@ export function SettingsPage() {
                   );
                 })
               )}
+
+              <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.75rem" }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={toggleUsage}
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.78rem" }}
+                  aria-expanded={usageOpen}
+                >
+                  <History size={14} />
+                  <span>API usage</span>
+                  <ChevronDown
+                    size={14}
+                    style={{ transform: usageOpen ? "rotate(180deg)" : undefined, transition: "transform 0.15s ease" }}
+                  />
+                </button>
+
+                {usageOpen && (
+                  <div style={{ marginTop: "0.75rem", display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+                    <p className="muted tiny" style={{ margin: 0 }}>
+                      Metadata only: key, method, path, status, latency, IP and masked recipient. Message
+                      bodies are never stored.
+                    </p>
+                    {usageError && <div className="error">{usageError}</div>}
+                    {usageLoading && usageItems.length === 0 ? (
+                      <div className="muted small">Loading usage…</div>
+                    ) : usageItems.length === 0 ? (
+                      <div className="muted small">No API calls logged yet.</div>
+                    ) : (
+                      <div style={{ overflowX: "auto" }}>
+                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
+                          <thead>
+                            <tr style={{ textAlign: "left", color: "var(--text-muted)" }}>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>Time</th>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>Key</th>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>Request</th>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>Status</th>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>ms</th>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>IP</th>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>Recipient</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {usageItems.map((row) => (
+                              <tr key={row.id} style={{ borderTop: "1px solid var(--border)" }}>
+                                <td style={{ padding: "0.35rem 0.5rem", whiteSpace: "nowrap" }}>
+                                  {new Date(row.createdAt).toLocaleString()}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem" }}>
+                                  <span className="mono" title={row.keyPrefix}>
+                                    {row.keyName}
+                                  </span>
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem" }}>
+                                  <span className="mono">
+                                    {row.method} {row.path}
+                                  </span>
+                                </td>
+                                <td
+                                  style={{
+                                    padding: "0.35rem 0.5rem",
+                                    fontWeight: 700,
+                                    color:
+                                      row.statusCode >= 500
+                                        ? "#dc2626"
+                                        : row.statusCode >= 400
+                                          ? "#b45309"
+                                          : "#15803d",
+                                  }}
+                                >
+                                  {row.statusCode}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem" }}>{row.durationMs}</td>
+                                <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
+                                  {row.ip ?? "—"}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
+                                  {row.recipientMasked ?? "—"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {usageCursor && (
+                      <button
+                        className="secondary-btn"
+                        style={{ alignSelf: "flex-start", fontSize: "0.75rem" }}
+                        disabled={usageLoading}
+                        onClick={() => void loadApiUsage(usageCursor)}
+                      >
+                        {usageLoading ? "Loading…" : "Load more"}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <div className="muted small">Only workspace OWNER/ADMIN accounts can manage API keys.</div>

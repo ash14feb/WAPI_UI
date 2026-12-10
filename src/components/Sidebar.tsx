@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useUnreadCounts } from "../inbox/useUnreadCounts";
+import type { UnreadCounts } from "../api/types";
 import logoUrl from "../../public/unifylead-logo.png";
+import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
   MessageSquare,
@@ -22,10 +25,24 @@ import {
   QrCode,
   ChevronsLeft,
   ChevronsRight,
+  ChevronDown,
   Gauge,
 } from "lucide-react";
 
-const SECTIONS = [
+interface NavChild {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+interface NavLinkItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  children?: NavChild[];
+}
+
+const SECTIONS: Array<{ caption: string; links: NavLinkItem[] }> = [
   {
     caption: "Workspace",
     links: [
@@ -41,10 +58,18 @@ const SECTIONS = [
     caption: "Engage",
     links: [
       { to: "/templates", label: "Templates", icon: FileText },
+      { to: "/ai-template", label: "AI Templates", icon: Sparkles },
       { to: "/campaigns", label: "Campaigns", icon: SendHorizontal },
       { to: "/contacts", label: "Contacts", icon: Users },
-      { to: "/reviews", label: "Reviews", icon: Star },
-      { to: "/photos", label: "Photos", icon: Images },
+      {
+        to: "/google-business",
+        label: "Google Business",
+        icon: Star,
+        children: [
+          { to: "/reviews", label: "Reviews", icon: Star },
+          { to: "/photos", label: "Photos", icon: Images },
+        ],
+      },
       { to: "/bots", label: "Chatbot", icon: Bot },
       { to: "/ai", label: "AI Agent", icon: Sparkles },
       { to: "/flows", label: "Flows", icon: ClipboardList },
@@ -61,6 +86,24 @@ const SECTIONS = [
   },
 ];
 
+const GOOGLE_GROUP_KEY = "unilead.googleBusinessOpen";
+
+function badgeFor(to: string, unread: UnreadCounts | null): number | null {
+  if (!unread) return null;
+  if (to === "/inbox") return unread.total > 0 ? unread.total : null;
+  if (to === "/comments") return unread.instagramComments > 0 ? unread.instagramComments : null;
+  if (to === "/facebook/comments") return unread.facebookComments > 0 ? unread.facebookComments : null;
+  return null;
+}
+
+function Badge({ count, label }: { count: number; label: string }) {
+  return (
+    <span className="side-badge" title={`${count} unread ${label}`}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 interface SidebarProps {
   mobileOpen?: boolean;
   onClose?: () => void;
@@ -72,6 +115,14 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
   const { user, tenant, logout } = useAuth();
   const navigate = useNavigate();
   const unread = useUnreadCounts();
+  const [googleOpen, setGoogleOpen] = useState(() => localStorage.getItem(GOOGLE_GROUP_KEY) !== "0");
+
+  function toggleGoogleGroup() {
+    setGoogleOpen((open) => {
+      localStorage.setItem(GOOGLE_GROUP_KEY, open ? "0" : "1");
+      return !open;
+    });
+  }
 
   function handleLogout() {
     onClose?.();
@@ -123,8 +174,47 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
             <ul className="side-section-links">
               {section.links.map((l) => {
                 const Icon = l.icon;
-                const badge =
-                  l.to === "/inbox" && unread && unread.total > 0 ? unread.total : null;
+                if (l.children) {
+                  return (
+                    <li key={l.to}>
+                      <button
+                        type="button"
+                        className={`side-link side-group-toggle${googleOpen ? " open" : ""}`}
+                        onClick={toggleGoogleGroup}
+                        title={collapsed ? l.label : undefined}
+                        aria-expanded={googleOpen}
+                      >
+                        <span className="side-icon">
+                          <Icon size={18} />
+                        </span>
+                        <span className="side-label">{l.label}</span>
+                        <ChevronDown size={14} className="side-chevron" />
+                      </button>
+                      {googleOpen && !collapsed && (
+                        <ul className="side-subnav">
+                          {l.children.map((child) => {
+                            const ChildIcon = child.icon;
+                            return (
+                              <li key={child.to}>
+                                <NavLink
+                                  to={child.to}
+                                  className={({ isActive }) => `side-link side-sub-link${isActive ? " active" : ""}`}
+                                  onClick={() => onClose?.()}
+                                >
+                                  <span className="side-icon">
+                                    <ChildIcon size={16} />
+                                  </span>
+                                  <span className="side-label">{child.label}</span>
+                                </NavLink>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                }
+                const badge = badgeFor(l.to, unread);
                 return (
                   <li key={l.to}>
                     <NavLink
@@ -138,11 +228,7 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
                         <Icon size={18} />
                       </span>
                       <span className="side-label">{l.label}</span>
-                      {badge !== null && (
-                        <span className="side-badge" title={`${badge} unread messages`}>
-                          {badge > 99 ? "99+" : badge}
-                        </span>
-                      )}
+                      {badge !== null && <Badge count={badge} label={l.label} />}
                     </NavLink>
                   </li>
                 );

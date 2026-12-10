@@ -37,7 +37,7 @@ function igName(c: InstagramConversation): string {
 function fbName(c: FacebookConversation): string {
   if (c.name) return c.name;
   const full = [c.firstName, c.lastName].filter(Boolean).join(" ");
-  return full || `PSID ${c.psid}`;
+  return full || `Messenger user •••${c.psid.slice(-4)}`;
 }
 
 function PlatformBadge({ platform }: { platform: Row["platform"] }) {

@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { FacebookComment, FacebookPage, FacebookStatus } from "../api/types";
 import { ButtonSpinner, LoadingSpinner } from "../components/Loader";
 import { timeAgo } from "../inbox/utils";
+import { markCommentsSeen } from "../inbox/useUnreadCounts";
 import { ExternalLink, MessageSquare, RefreshCw, Search } from "lucide-react";
 
 const POLL_MS = 15000;
@@ -69,6 +70,7 @@ export function FacebookCommentsPage({ embedded = false }: { embedded?: boolean 
         setPages(status.pages ?? []);
         setConnected(status.connected);
         setError(null);
+        if (!silent) void markCommentsSeen("facebook");
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "Failed to load Facebook comments");
       } finally {

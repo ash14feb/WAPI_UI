@@ -25,6 +25,8 @@ import { FacebookCommentsPage } from "./pages/FacebookComments";
 import { LegalRedirect } from "./pages/Legal";
 import { StoreInviteQRPage } from "./pages/StoreInviteQRPage";
 import { StoreInviteFormPage } from "./pages/StoreInviteFormPage";
+import { PublicReviewPage } from "./pages/PublicReviewPage";
+import { AiTemplateGeneratorPage } from "./pages/AiTemplateGenerator";
 
 export function App() {
   return (
@@ -42,6 +44,7 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/store-invite/:slug" element={<StoreInviteFormPage />} />
+      <Route path="/review/:slug" element={<PublicReviewPage />} />
       <Route
         element={
           <RequireAuth>
@@ -63,6 +66,7 @@ export function App() {
         <Route path="/metrics" element={<MetricsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
+        <Route path="/ai-template" element={<AiTemplateGeneratorPage />} />
         <Route path="/campaigns" element={<CampaignsPage />} />
         <Route path="/campaigns/:campaignId" element={<CampaignDetailPage />} />
         <Route path="/contacts" element={<ContactsPage />} />
