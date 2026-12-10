@@ -5,7 +5,7 @@ import { api, ApiError, asArray, uploadFile } from "../api/client";
 import type { Conversation, Message } from "../api/types";
 import { useRealtime } from "../realtime/useRealtime";
 import type { RealtimeEvent } from "../realtime/useRealtime";
-import { markSeen, timeAgo } from "./InboxPage";
+import { markSeen, timeAgo } from "./utils";
 import {
   Send,
   Paperclip,

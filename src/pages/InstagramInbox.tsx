@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, NavLink, useParams } from "react-router-dom";
+import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { InstagramConversation, InstagramMessage } from "../api/types";
 import { ButtonSpinner, LoadingSpinner } from "../components/Loader";
-import { timeAgo } from "../inbox/InboxPage";
+import { timeAgo } from "../inbox/utils";
 import {
   ArrowLeft,
   MessageCircle,
@@ -28,8 +28,12 @@ function accountLabel(c: InstagramConversation): string {
   return c.account.igUserId;
 }
 
-export function InstagramInboxPage() {
-  const { conversationId } = useParams();
+export function InstagramInboxPage({ embedded = false }: { embedded?: boolean }) {
+  const params = useParams();
+  const [searchParams] = useSearchParams();
+  const conversationId = embedded ? searchParams.get("c") ?? undefined : params.conversationId;
+  const basePath = embedded ? "/inbox?platform=instagram" : "/instagram";
+  const conversationHref = (id: string) => (embedded ? `${basePath}&c=${id}` : `/instagram/${id}`);
   const [conversations, setConversations] = useState<InstagramConversation[]>([]);
   const [selected, setSelected] = useState<InstagramConversation | null>(null);
   const [messages, setMessages] = useState<InstagramMessage[]>([]);
@@ -223,8 +227,8 @@ export function InstagramInboxPage() {
               return (
                 <li key={c.id}>
                   <NavLink
-                    to={`/instagram/${c.id}`}
-                    className={({ isActive }) => `conv-item${isActive ? " active" : ""}`}
+                    to={conversationHref(c.id)}
+                    className={`conv-item${conversationId === c.id ? " active" : ""}`}
                   >
                     <div
                       className="conv-avatar"
@@ -289,7 +293,7 @@ export function InstagramInboxPage() {
             <header className="detail-header">
               <div className="detail-header-contact">
                 <Link
-                  to="/instagram"
+                  to={basePath}
                   className="back-link"
                   style={{ marginRight: "0.25rem", color: "var(--text-muted)" }}
                 >

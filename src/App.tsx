@@ -22,6 +22,8 @@ import { InstagramCommentsPage } from "./pages/InstagramComments";
 import { FacebookInboxPage } from "./pages/FacebookInbox";
 import { FacebookCommentsPage } from "./pages/FacebookComments";
 import { LegalRedirect } from "./pages/Legal";
+import { StoreInviteQRPage } from "./pages/StoreInviteQRPage";
+import { StoreInviteFormPage } from "./pages/StoreInviteFormPage";
 
 export function App() {
   return (
@@ -38,6 +40,7 @@ export function App() {
       <Route path="/data-deletion.html" element={<LegalRedirect doc="deletion" />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/store-invite/:slug" element={<StoreInviteFormPage />} />
       <Route
         element={
           <RequireAuth>
@@ -67,6 +70,7 @@ export function App() {
         <Route path="/reviews" element={<GoogleReviewsPage />} />
         <Route path="/photos" element={<GooglePhotosPage />} />
         <Route path="/flows" element={<FlowsPage />} />
+        <Route path="/store-invite-qr" element={<StoreInviteQRPage />} />
       </Route>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

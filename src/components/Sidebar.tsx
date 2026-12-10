@@ -18,6 +18,7 @@ import {
   Images,
   ClipboardList,
   MessageCircle,
+  QrCode,
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
@@ -45,6 +46,7 @@ const SECTIONS = [
       { to: "/bots", label: "Chatbot", icon: Bot },
       { to: "/ai", label: "AI Agent", icon: Sparkles },
       { to: "/flows", label: "Flows", icon: ClipboardList },
+      { to: "/store-invite-qr", label: "Store Invite QR", icon: QrCode },
     ],
   },
   {

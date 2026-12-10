@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, NavLink, useParams } from "react-router-dom";
+import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { FacebookConversation, FacebookMessage } from "../api/types";
 import { ButtonSpinner, LoadingSpinner } from "../components/Loader";
-import { timeAgo } from "../inbox/InboxPage";
+import { timeAgo } from "../inbox/utils";
 import {
   ArrowLeft,
   MessageCircle,
@@ -28,8 +28,12 @@ function pageLabel(c: FacebookConversation): string {
   return c.page.pageId;
 }
 
-export function FacebookInboxPage() {
-  const { conversationId } = useParams();
+export function FacebookInboxPage({ embedded = false }: { embedded?: boolean }) {
+  const params = useParams();
+  const [searchParams] = useSearchParams();
+  const conversationId = embedded ? searchParams.get("c") ?? undefined : params.conversationId;
+  const basePath = embedded ? "/inbox?platform=facebook" : "/facebook";
+  const conversationHref = (id: string) => (embedded ? `${basePath}&c=${id}` : `/facebook/${id}`);
   const [conversations, setConversations] = useState<FacebookConversation[]>([]);
   const [selected, setSelected] = useState<FacebookConversation | null>(null);
   const [messages, setMessages] = useState<FacebookMessage[]>([]);
@@ -225,8 +229,8 @@ export function FacebookInboxPage() {
               return (
                 <li key={c.id}>
                   <NavLink
-                    to={`/facebook/${c.id}`}
-                    className={({ isActive }) => `conv-item${isActive ? " active" : ""}`}
+                    to={conversationHref(c.id)}
+                    className={`conv-item${conversationId === c.id ? " active" : ""}`}
                   >
                     <div
                       className="conv-avatar"
@@ -291,7 +295,7 @@ export function FacebookInboxPage() {
             <header className="detail-header">
               <div className="detail-header-contact">
                 <Link
-                  to="/facebook"
+                  to={basePath}
                   className="back-link"
                   style={{ marginRight: "0.25rem", color: "var(--text-muted)" }}
                 >

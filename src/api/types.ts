@@ -147,6 +147,44 @@ export interface DashboardSummary {
   openConversations: number;
   totalCampaigns: number;
   whatsapp: (WhatsappAccount & { connected: boolean }) | null;
+  platforms?: {
+    whatsapp: { messages: number; comments: number };
+    instagram: { messages: number; comments: number };
+    facebook: { messages: number; comments: number };
+    googleReviews: number;
+  };
+}
+
+export interface StoreInvite {
+  id: string;
+  name: string;
+  slug: string;
+  welcomeMessage: string | null;
+  sendTemplate: boolean;
+  templateName: string | null;
+  templateLanguage: string | null;
+  status: string;
+  createdAt: string;
+  publicUrl: string;
+  qrDataUrl: string;
+  contactCount: number;
+}
+
+export interface InviteContact {
+  id: string;
+  name: string;
+  phoneNumber: string;
+  status: string;
+  errorMessage: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  invite: { id: string; name: string };
+}
+
+export interface PublicStoreInvite {
+  name: string;
+  welcomeMessage: string | null;
+  businessName: string;
 }
 
 export interface InstagramAccount {

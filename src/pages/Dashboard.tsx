@@ -5,6 +5,12 @@ import type { Conversation, DashboardSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { PageLoader } from "../components/Loader";
 import {
+  FacebookIcon,
+  GoogleIcon,
+  InstagramIcon,
+  WhatsAppIcon,
+} from "../components/BrandIcons";
+import {
   MessageSquare,
   CheckCheck,
   Inbox,
@@ -83,6 +89,8 @@ export function DashboardPage() {
     summary && summary.messagesToday > 0
       ? Math.min(100, Math.round((summary.deliveredToday / summary.messagesToday) * 100))
       : 98;
+
+  const platforms = summary?.platforms;
 
   return (
     <div className="page page-wide">
@@ -227,6 +235,109 @@ export function DashboardPage() {
               icon={Megaphone}
               trend="+2 this wk"
             />
+          </div>
+
+          {/* Channel Performance */}
+          <div className="section-head">
+            <h2>
+              <Activity size={18} color="var(--brand-teal)" />
+              <span>Channel Performance</span>
+            </h2>
+            <span className="muted small">Messages and comments across every connected platform</span>
+          </div>
+
+          <div className="platform-grid">
+            <Link to="/inbox" className="platform-card platform-whatsapp">
+              <div className="platform-card-top">
+                <span className="platform-logo logo-whatsapp">
+                  <WhatsAppIcon size={22} />
+                </span>
+                <div>
+                  <div className="platform-name">WhatsApp</div>
+                  <div className="platform-sub">Cloud API messages</div>
+                </div>
+                <ArrowUpRight size={15} className="platform-arrow" />
+              </div>
+              <div className="platform-metrics">
+                <div>
+                  <strong>{(platforms?.whatsapp.messages ?? 0).toLocaleString()}</strong>
+                  <span>Messages</span>
+                </div>
+                <div>
+                  <strong>—</strong>
+                  <span>Comments</span>
+                </div>
+              </div>
+            </Link>
+
+            <Link to="/inbox?platform=instagram" className="platform-card platform-instagram">
+              <div className="platform-card-top">
+                <span className="platform-logo logo-instagram">
+                  <InstagramIcon size={22} />
+                </span>
+                <div>
+                  <div className="platform-name">Instagram</div>
+                  <div className="platform-sub">DMs and post comments</div>
+                </div>
+                <ArrowUpRight size={15} className="platform-arrow" />
+              </div>
+              <div className="platform-metrics">
+                <div>
+                  <strong>{(platforms?.instagram.messages ?? 0).toLocaleString()}</strong>
+                  <span>Messages</span>
+                </div>
+                <div>
+                  <strong>{(platforms?.instagram.comments ?? 0).toLocaleString()}</strong>
+                  <span>Comments</span>
+                </div>
+              </div>
+            </Link>
+
+            <Link to="/inbox?platform=facebook" className="platform-card platform-facebook">
+              <div className="platform-card-top">
+                <span className="platform-logo logo-facebook">
+                  <FacebookIcon size={22} />
+                </span>
+                <div>
+                  <div className="platform-name">Facebook</div>
+                  <div className="platform-sub">Messenger and Page comments</div>
+                </div>
+                <ArrowUpRight size={15} className="platform-arrow" />
+              </div>
+              <div className="platform-metrics">
+                <div>
+                  <strong>{(platforms?.facebook.messages ?? 0).toLocaleString()}</strong>
+                  <span>Messages</span>
+                </div>
+                <div>
+                  <strong>{(platforms?.facebook.comments ?? 0).toLocaleString()}</strong>
+                  <span>Comments</span>
+                </div>
+              </div>
+            </Link>
+
+            <Link to="/reviews" className="platform-card platform-google">
+              <div className="platform-card-top">
+                <span className="platform-logo logo-google">
+                  <GoogleIcon size={22} />
+                </span>
+                <div>
+                  <div className="platform-name">Google Reviews</div>
+                  <div className="platform-sub">Business Profile feedback</div>
+                </div>
+                <ArrowUpRight size={15} className="platform-arrow" />
+              </div>
+              <div className="platform-metrics">
+                <div>
+                  <strong>{(platforms?.googleReviews ?? 0).toLocaleString()}</strong>
+                  <span>Reviews</span>
+                </div>
+                <div>
+                  <strong>5★</strong>
+                  <span>Rating scale</span>
+                </div>
+              </div>
+            </Link>
           </div>
 
           {/* Detailed 2-Column Section */}

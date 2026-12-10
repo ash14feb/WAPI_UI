@@ -99,6 +99,7 @@ export function AppShell() {
     "/contacts": "Audience Directory",
     "/bots": "Chatbot Auto-Replies",
     "/flows": "Flow Builder Studio",
+    "/store-invite-qr": "Store Invite QR Codes",
     "/integrations": "Connected Integrations",
     "/reviews": "Google Business Reviews",
     "/photos": "Google Business Photos",

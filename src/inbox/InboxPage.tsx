@@ -5,6 +5,13 @@ import type { Conversation } from "../api/types";
 import { useRealtime } from "../realtime/useRealtime";
 import type { RealtimeEvent } from "../realtime/useRealtime";
 import { LoadingSpinner } from "../components/Loader";
+import { InboxTabs, useInboxPlatform } from "../components/InboxTabs";
+import { InstagramInboxPage } from "../pages/InstagramInbox";
+import { FacebookInboxPage } from "../pages/FacebookInbox";
+import { InstagramCommentsPage } from "../pages/InstagramComments";
+import { FacebookCommentsPage } from "../pages/FacebookComments";
+import { AllInboxView } from "./AllInboxView";
+import { isUnread, markSeen, timeAgo } from "./utils";
 import {
   Search,
   MessageSquare,
@@ -14,22 +21,6 @@ import {
   User,
 } from "lucide-react";
 
-const LAST_SEEN_PREFIX = "wa.lastSeen.";
-
-function getLastSeen(id: string): number {
-  return Number(localStorage.getItem(LAST_SEEN_PREFIX + id) ?? 0);
-}
-
-export function isUnread(c: Conversation): boolean {
-  if (c.unreadCount > 0) return true;
-  if (!c.lastMessage || c.lastMessage.direction !== "INBOUND" || !c.lastMessageAt) return false;
-  return new Date(c.lastMessageAt).getTime() > getLastSeen(c.id);
-}
-
-export function markSeen(id: string): void {
-  localStorage.setItem(LAST_SEEN_PREFIX + id, String(Date.now()));
-}
-
 function displayName(c: Conversation): string {
   return c.contact.name || c.contact.profileName || c.contact.phone;
 }
@@ -37,21 +28,6 @@ function displayName(c: Conversation): string {
 function preview(c: Conversation): string {
   if (!c.lastMessage) return "No messages yet";
   return c.lastMessage.textContent ?? `[${c.lastMessage.messageType.toLowerCase()}]`;
-}
-
-export function timeAgo(iso: string | null): string {
-  if (!iso) return "";
-  const diff = Date.now() - new Date(iso).getTime();
-  if (diff < 0) return "now";
-  const secs = Math.floor(diff / 1000);
-  if (secs < 60) return secs <= 5 ? "now" : `${secs}s`;
-  const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d`;
-  return new Date(iso).toLocaleDateString();
 }
 
 const AVATAR_COLORS = [
@@ -70,7 +46,7 @@ function getAvatarColors(name: string) {
   return { bg: AVATAR_COLORS[idx], text: AVATAR_TEXT[idx] };
 }
 
-export function InboxPage() {
+function WhatsAppInboxPage() {
   const { conversationId } = useParams();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [search, setSearch] = useState("");
@@ -295,6 +271,24 @@ export function InboxPage() {
       <main className={`detail ${conversationId ? "" : "detail-hidden-mobile"}`}>
         <Outlet context={{ onChanged: load }} />
       </main>
+    </div>
+  );
+}
+
+export function InboxPage() {
+  const platform = useInboxPlatform();
+
+  return (
+    <div className="inbox-shell">
+      <InboxTabs />
+      <div className="inbox-shell-body">
+        {platform === "whatsapp" && <WhatsAppInboxPage />}
+        {platform === "instagram" && <InstagramInboxPage embedded />}
+        {platform === "facebook" && <FacebookInboxPage embedded />}
+        {platform === "instagram-comments" && <InstagramCommentsPage embedded />}
+        {platform === "facebook-comments" && <FacebookCommentsPage embedded />}
+        {platform === "all" && <AllInboxView />}
+      </div>
     </div>
   );
 }

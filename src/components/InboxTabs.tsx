@@ -1,0 +1,77 @@
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  WhatsAppIcon,
+} from "./BrandIcons";
+import { LayoutGrid } from "lucide-react";
+
+export type InboxPlatform =
+  | "whatsapp"
+  | "instagram"
+  | "facebook"
+  | "instagram-comments"
+  | "facebook-comments"
+  | "all";
+
+const PLATFORM_IDS: InboxPlatform[] = [
+  "whatsapp",
+  "instagram",
+  "facebook",
+  "instagram-comments",
+  "facebook-comments",
+  "all",
+];
+
+export function useInboxPlatform(): InboxPlatform {
+  const [params] = useSearchParams();
+  const raw = params.get("platform") as InboxPlatform | null;
+  return raw && PLATFORM_IDS.includes(raw) ? raw : "whatsapp";
+}
+
+function TabIcon({ platform }: { platform: InboxPlatform }) {
+  switch (platform) {
+    case "whatsapp":
+      return <WhatsAppIcon size={16} />;
+    case "instagram":
+    case "instagram-comments":
+      return <InstagramIcon size={16} />;
+    case "facebook":
+    case "facebook-comments":
+      return <FacebookIcon size={16} />;
+    default:
+      return <LayoutGrid size={16} />;
+  }
+}
+
+const TABS: Array<{ id: InboxPlatform; label: string; href: string }> = [
+  { id: "whatsapp", label: "WhatsApp", href: "/inbox" },
+  { id: "instagram", label: "Instagram", href: "/inbox?platform=instagram" },
+  { id: "facebook", label: "Facebook", href: "/inbox?platform=facebook" },
+  { id: "instagram-comments", label: "Instagram Comments", href: "/inbox?platform=instagram-comments" },
+  { id: "facebook-comments", label: "Facebook Comments", href: "/inbox?platform=facebook-comments" },
+  { id: "all", label: "ALL", href: "/inbox?platform=all" },
+];
+
+export function InboxTabs() {
+  const active = useInboxPlatform();
+
+  return (
+    <div className="inbox-tabs" role="tablist" aria-label="Inbox platforms">
+      {TABS.map((tab) => (
+        <Link
+          key={tab.id}
+          to={tab.href}
+          role="tab"
+          aria-selected={active === tab.id}
+          className={`inbox-tab tab-${tab.id}${active === tab.id ? " active" : ""}`}
+        >
+          <span className="inbox-tab-icon">
+            <TabIcon platform={tab.id} />
+          </span>
+          <span className="inbox-tab-label">{tab.label}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}

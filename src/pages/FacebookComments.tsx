@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { FacebookComment, FacebookPage, FacebookStatus } from "../api/types";
 import { ButtonSpinner, LoadingSpinner } from "../components/Loader";
-import { timeAgo } from "../inbox/InboxPage";
+import { timeAgo } from "../inbox/utils";
 import { ExternalLink, MessageSquare, RefreshCw, Search } from "lucide-react";
 
 const POLL_MS = 15000;
@@ -41,7 +41,7 @@ function pageTitle(p: FacebookPage): string {
   return p.name ?? p.pageId;
 }
 
-export function FacebookCommentsPage() {
+export function FacebookCommentsPage({ embedded = false }: { embedded?: boolean }) {
   const [comments, setComments] = useState<FacebookComment[]>([]);
   const [pages, setPages] = useState<FacebookPage[]>([]);
   const [connected, setConnected] = useState<boolean | null>(null);
@@ -118,7 +118,7 @@ export function FacebookCommentsPage() {
     : comments;
 
   return (
-    <div style={{ padding: 24, maxWidth: 860, margin: "0 auto", height: "100%", overflowY: "auto", paddingBottom: 48 }}>
+    <div style={{ padding: embedded ? 16 : 24, maxWidth: 860, margin: "0 auto", height: "100%", overflowY: "auto", paddingBottom: 48, boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <MessageSquare size={24} color="var(--brand-teal)" />
