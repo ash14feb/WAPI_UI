@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { explainApiError } from "../api/errors";
 import type { ExplainedError } from "../api/errors";
@@ -15,7 +15,7 @@ import { ButtonSpinner } from "../components/Loader";
 import { toast } from "../components/Toast";
 import { formatEventDate, upcomingEvents } from "../data/marketingEvents";
 import { countVars, renderPreview } from "../inbox/templatePreview";
-import { validateTemplateBody } from "../utils/templateBodyRules";
+import { validateHeaderText, validateTemplateBody } from "../utils/templateBodyRules";
 import {
   AlertCircle,
   ArrowLeft,
@@ -53,6 +53,17 @@ const LANGUAGES = [
 const TONES = ["friendly", "festive", "professional", "playful", "urgent", "premium"];
 
 const CUSTOM_EVENT = "custom";
+
+/** Shape stored in MessageTemplate.draftJson by POST /whatsapp/templates/drafts. */
+interface SavedDraftJson {
+  name?: string;
+  language?: string;
+  headerText?: string;
+  bodyText?: string;
+  footerText?: string;
+  examples?: string[];
+  buttons?: Array<{ type?: string; text?: string; url?: string; example?: string }>;
+}
 
 function localIsoDate(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -149,6 +160,53 @@ export function AiTemplateGeneratorPage() {
     setSavedTemplate(null);
   }
 
+  // Opened from the Templates list ("Edit" on a DRAFT row): load the saved draft.
+  const [searchParams] = useSearchParams();
+  const draftId = searchParams.get("draft");
+  useEffect(() => {
+    if (!draftId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const rows = await api<MessageTemplate[]>("/api/v1/whatsapp/templates");
+        if (cancelled) return;
+        const row = rows.find((r) => r.id === draftId);
+        if (!row?.draftJson) {
+          toast({ kind: "error", title: "Draft not found", message: "This draft is no longer available to edit." });
+          return;
+        }
+        const saved = JSON.parse(row.draftJson) as SavedDraftJson;
+        setDraft({
+          name: typeof saved.name === "string" ? saved.name : row.name,
+          language: typeof saved.language === "string" ? saved.language : row.language,
+          category: "MARKETING",
+          headerText: typeof saved.headerText === "string" ? saved.headerText : "",
+          bodyText: typeof saved.bodyText === "string" ? saved.bodyText : "",
+          footerText: typeof saved.footerText === "string" ? saved.footerText : "",
+          examples: Array.isArray(saved.examples) ? saved.examples.filter((e): e is string => typeof e === "string") : [],
+          buttons: (Array.isArray(saved.buttons) ? saved.buttons : [])
+            .filter((b) => b?.type === "QUICK_REPLY" || b?.type === "URL")
+            .slice(0, 3)
+            .map((b) => ({
+              type: b.type as "QUICK_REPLY" | "URL",
+              text: typeof b.text === "string" ? b.text : "",
+              ...(b.type === "URL"
+                ? { url: typeof b.url === "string" ? b.url : "", ...(typeof b.example === "string" ? { example: b.example } : {}) }
+                : {}),
+            })),
+        });
+        setSavedTemplate(row);
+      } catch {
+        if (!cancelled) {
+          toast({ kind: "error", title: "Could not open draft", message: "Reload the page and try again." });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [draftId]);
+
   function addButton() {
     setDraft((prev) =>
       prev && prev.buttons.length < 3
@@ -189,9 +247,8 @@ export function AiTemplateGeneratorPage() {
         issues.push({ field: "bodyText", message: "Variable numbers must be sequential from {{1}}." });
       }
     }
-    if (/[{}]/.test(draft.headerText)) {
-      issues.push({ field: "headerText", message: "Header text cannot contain variables or braces." });
-    }
+    const headerError = validateHeaderText(draft.headerText);
+    if (headerError) issues.push({ field: "headerText", message: headerError });
     if (draft.headerText.length > 60) issues.push({ field: "headerText", message: "Header must be at most 60 characters." });
     if (/[{}]/.test(draft.footerText)) {
       issues.push({ field: "footerText", message: "Footer text cannot contain variables or braces." });

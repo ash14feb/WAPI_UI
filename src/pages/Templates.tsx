@@ -20,7 +20,7 @@ import {
   renderPreview,
   renderPreviewFull,
 } from "../inbox/templatePreview";
-import { inspectVariables, validateTemplateBody } from "../utils/templateBodyRules";
+import { inspectVariables, validateHeaderText, validateTemplateBody } from "../utils/templateBodyRules";
 import { PageLoader, ButtonSpinner } from "../components/Loader";
 import {
   FileText,
@@ -35,6 +35,7 @@ import {
   Sparkles,
   Tag,
   Globe,
+  Pencil,
 } from "lucide-react";
 
 const HEADER_ACCEPT: Record<string, string> = {
@@ -401,6 +402,10 @@ export function TemplatesPage() {
   if (!isAuth && headerFormat === "TEXT" && !headerText.trim()) {
     fieldErrors.headerText = "Header text is required for TEXT headers.";
   }
+  if (!isAuth && headerFormat === "TEXT" && headerText.trim()) {
+    const headerError = validateHeaderText(headerText);
+    if (headerError) fieldErrors.headerText = headerError;
+  }
   if (headerText.length > 60) fieldErrors.headerText = "Max 60 characters.";
   if (!isAuth) {
     if (headerFormat !== "NONE" && headerFormat !== "TEXT" && !headerHandle) {
@@ -620,6 +625,17 @@ export function TemplatesPage() {
                       </td>
                       <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
                         <div style={{ display: "inline-flex", gap: "0.4rem" }}>
+                          {t.status === "DRAFT" && (
+                            <Link
+                              to={`/ai-template?draft=${t.id}`}
+                              className="secondary-btn"
+                              style={{ padding: "0.35rem 0.75rem", fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                              title="Edit this draft before submitting it to Meta"
+                            >
+                              <Pencil size={13} />
+                              <span>Edit</span>
+                            </Link>
+                          )}
                           {t.status === "DRAFT" && (
                             <button
                               className="primary-btn"

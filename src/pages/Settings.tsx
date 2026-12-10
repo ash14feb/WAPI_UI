@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, asArray, API_URL } from "../api/client";
-import type { WhatsappAccount, ApiKeyRecord, CreatedApiKey, ApiUsageLog, ApiUsagePage } from "../api/types";
+import type { WhatsappAccount, ApiKeyRecord, CreatedApiKey, ApiUsageLog, ApiUsagePage, AiUsagePage } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useAccounts } from "../accounts/AccountContext";
 import {
@@ -15,7 +15,20 @@ import {
   RefreshCw,
   ChevronDown,
   History,
+  Sparkles,
 } from "lucide-react";
+
+const AI_USAGE_SOURCE_LABELS: Record<string, string> = {
+  AI_REPLY: "AI reply",
+  CONVERSATION_SUMMARY: "Summary",
+  TEMPLATE_GENERATOR: "Template",
+  AI_TEST: "Test",
+  AI_PLAYGROUND: "Playground",
+};
+
+function formatTokens(value: number | null): string {
+  return value === null ? "—" : value.toLocaleString();
+}
 
 const API_KEY_SCOPES: ReadonlyArray<{ value: string; label: string }> = [
   { value: "messages:send", label: "Send messages" },
@@ -155,6 +168,10 @@ export function SettingsPage() {
   const [usageCursor, setUsageCursor] = useState<string | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
+  const [aiUsageOpen, setAiUsageOpen] = useState(false);
+  const [aiUsage, setAiUsage] = useState<AiUsagePage | null>(null);
+  const [aiUsageLoading, setAiUsageLoading] = useState(false);
+  const [aiUsageError, setAiUsageError] = useState<string | null>(null);
   const canManageKeys = ["OWNER", "ADMIN"].includes((user?.role ?? "").toUpperCase());
   const docsUrl = API_URL ? `${API_URL.replace(/\/$/, "")}/api/public/docs` : "/api/public/docs";
 
@@ -206,6 +223,36 @@ export function SettingsPage() {
       return next;
     });
   }, [loadApiUsage, usageItems.length]);
+
+  const loadAiUsage = useCallback(
+    async (cursor?: string) => {
+      if (!canManageKeys) return;
+      setAiUsageLoading(true);
+      try {
+        const query = cursor ? `?limit=25&cursor=${encodeURIComponent(cursor)}` : "?limit=25";
+        const page = await api<AiUsagePage>(`/api/v1/ai/usage${query}`);
+        setAiUsage((prev) => ({
+          items: cursor && prev ? [...prev.items, ...page.items] : page.items,
+          nextCursor: page.nextCursor,
+          totals: page.totals,
+        }));
+        setAiUsageError(null);
+      } catch (err) {
+        setAiUsageError(err instanceof ApiError ? err.message : "Failed to load AI usage");
+      } finally {
+        setAiUsageLoading(false);
+      }
+    },
+    [canManageKeys],
+  );
+
+  const toggleAiUsage = useCallback(() => {
+    setAiUsageOpen((open) => {
+      const next = !open;
+      if (next && !aiUsage) void loadAiUsage();
+      return next;
+    });
+  }, [loadAiUsage, aiUsage]);
 
   /** Embedded Signup: FB popup → session info (WABA/phone IDs) + code → backend exchange/subscribe/register. */
   const connectWhatsapp = useCallback(async () => {
@@ -858,6 +905,127 @@ export function SettingsPage() {
             <div className="muted small">Only workspace OWNER/ADMIN accounts can manage API keys.</div>
           )}
         </section>
+
+        {/* AI Token Usage Card */}
+        {canManageKeys && (
+          <section className="card" style={{ gridColumn: "1 / -1", marginBottom: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+              <h2>
+                <Sparkles size={20} color="var(--brand-teal)" />
+                <span>AI Token Usage</span>
+              </h2>
+              <span className="badge badge-approved">Metadata only</span>
+            </div>
+            <p className="muted small" style={{ marginTop: 0 }}>
+              Input, output and total tokens for every AI provider call. Prompts and replies are never stored.
+            </p>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={toggleAiUsage}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.78rem" }}
+              aria-expanded={aiUsageOpen}
+            >
+              <History size={14} />
+              <span>Usage log</span>
+              <ChevronDown
+                size={14}
+                style={{ transform: aiUsageOpen ? "rotate(180deg)" : undefined, transition: "transform 0.15s ease" }}
+              />
+            </button>
+
+            {aiUsageOpen && (
+              <div style={{ marginTop: "0.75rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                {aiUsageError && <div className="error">{aiUsageError}</div>}
+                {aiUsageLoading && !aiUsage ? (
+                  <div className="muted small">Loading AI usage…</div>
+                ) : !aiUsage ? null : (
+                  <>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "0.75rem" }}>
+                      {[
+                        { label: "Requests", value: aiUsage.totals.requests },
+                        { label: "Input tokens", value: aiUsage.totals.promptTokens },
+                        { label: "Output tokens", value: aiUsage.totals.completionTokens },
+                        { label: "Total tokens", value: aiUsage.totals.totalTokens },
+                      ].map((metric) => (
+                        <div
+                          key={metric.label}
+                          style={{
+                            background: "var(--bg)",
+                            border: "1px solid var(--border)",
+                            borderRadius: "10px",
+                            padding: "0.65rem 0.8rem",
+                          }}
+                        >
+                          <div className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                            {metric.label}
+                          </div>
+                          <div style={{ fontSize: "1.15rem", fontWeight: 700, fontFeatureSettings: '"tnum" 1' }}>
+                            {metric.value.toLocaleString()}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    {aiUsage.items.length === 0 ? (
+                      <div className="muted small">No AI calls logged yet.</div>
+                    ) : (
+                      <div style={{ overflowX: "auto" }}>
+                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
+                          <thead>
+                            <tr style={{ textAlign: "left", color: "var(--text-muted)" }}>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>Time</th>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>Source</th>
+                              <th style={{ padding: "0.35rem 0.5rem" }}>Model</th>
+                              <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Input</th>
+                              <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Output</th>
+                              <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Total</th>
+                              <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>ms</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {aiUsage.items.map((row) => (
+                              <tr key={row.id} style={{ borderTop: "1px solid var(--border)" }}>
+                                <td style={{ padding: "0.35rem 0.5rem", whiteSpace: "nowrap" }}>
+                                  {new Date(row.createdAt).toLocaleString()}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem" }}>
+                                  {AI_USAGE_SOURCE_LABELS[row.source] ?? row.source}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
+                                  {row.model ?? "—"}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontFeatureSettings: '"tnum" 1' }}>
+                                  {formatTokens(row.promptTokens)}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontFeatureSettings: '"tnum" 1' }}>
+                                  {formatTokens(row.completionTokens)}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontWeight: 700, fontFeatureSettings: '"tnum" 1' }}>
+                                  {formatTokens(row.totalTokens)}
+                                </td>
+                                <td style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>{row.latencyMs ?? "—"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {aiUsage.nextCursor && (
+                      <button
+                        className="secondary-btn"
+                        style={{ alignSelf: "flex-start", fontSize: "0.75rem" }}
+                        disabled={aiUsageLoading}
+                        onClick={() => void loadAiUsage(aiUsage.nextCursor ?? undefined)}
+                      >
+                        {aiUsageLoading ? "Loading…" : "Load more"}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Workspace & Org Profile Card */}
         <section className="card" style={{ marginBottom: 0 }}>

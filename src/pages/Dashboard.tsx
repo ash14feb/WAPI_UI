@@ -12,7 +12,6 @@ import {
 } from "../components/BrandIcons";
 import {
   MessageSquare,
-  CheckCheck,
   Inbox,
   Megaphone,
   TrendingUp,
@@ -22,6 +21,7 @@ import {
   RefreshCw,
   Activity,
   QrCode,
+  Star,
 } from "lucide-react";
 
 interface StatCardProps {
@@ -88,9 +88,15 @@ export function DashboardPage() {
     summary && summary.messagesToday > 0
       ? Math.min(100, Math.round((summary.deliveredToday / summary.messagesToday) * 100))
       : 98;
+  const deliveredSub =
+    summary && summary.messagesToday > 0
+      ? `${summary.deliveredToday.toLocaleString()} delivered · ${deliveryRate}% success`
+      : "No messages yet today";
 
   const platforms = summary?.platforms;
   const unread = summary?.unread;
+  const reviewCount = summary?.reviewFeedback?.count ?? 0;
+  const reviewAverage = summary?.reviewFeedback?.averageRating ?? null;
 
   return (
     <div className="page page-wide">
@@ -309,47 +315,70 @@ export function DashboardPage() {
                 <div className="muted tiny">Sync & design Meta templates</div>
               </div>
             </Link>
+          </div>
 
-            <Link to="/ai-template" className="quick-action-btn">
-              <div className="quick-action-icon">
-                <Sparkles size={17} />
-              </div>
-              <div>
-                <div>Create AI Template</div>
-                <div className="muted tiny">Generate a campaign template with AI</div>
-              </div>
+          {/* Featured highlight cards */}
+          <div className="featured-grid">
+            <Link to="/ai-template" className="featured-card featured-ai">
+              <span className="featured-arrow">
+                <ArrowUpRight size={18} />
+              </span>
+              <span className="featured-icon">
+                <Sparkles size={20} />
+              </span>
+              <span className="featured-kicker">AI Studio</span>
+              <span className="featured-title">Create AI Template</span>
+              <span className="featured-sub">Describe the campaign — get a WhatsApp-ready template to review and submit.</span>
             </Link>
 
-            <Link to="/contacts" className="quick-action-btn">
-              <div className="quick-action-icon">
-                <Plus size={17} />
-              </div>
-              <div>
-                <div>Add Audience</div>
-                <div className="muted tiny">Import or add contacts</div>
-              </div>
+            <Link to="/store-invite-qr" className="featured-card featured-qr">
+              <span className="featured-arrow">
+                <ArrowUpRight size={18} />
+              </span>
+              <span className="featured-icon">
+                <QrCode size={20} />
+              </span>
+              <span className="featured-kicker">Store QR</span>
+              <span className="featured-title">QR Contacts</span>
+              <span className="featured-metric">
+                {(summary.inviteContacts?.total ?? 0).toLocaleString()}
+                <small>captured</small>
+              </span>
+              <span className="featured-sub">
+                {summary.inviteContacts?.today ?? 0} added today · share your walk-in form
+              </span>
+            </Link>
+
+            <Link to="/store-invite-qr?tab=reviews" className="featured-card featured-reviews">
+              <span className="featured-arrow">
+                <ArrowUpRight size={18} />
+              </span>
+              <span className="featured-icon">
+                <Star size={20} />
+              </span>
+              <span className="featured-kicker">Review QR</span>
+              <span className="featured-title">Customer Feedback</span>
+              <span className="featured-metric">
+                {reviewCount.toLocaleString()}
+                <small>reviews</small>
+              </span>
+              <span className="featured-sub">
+                <Star size={13} fill="currentColor" />{" "}
+                {reviewAverage !== null ? `${reviewAverage.toFixed(1)} avg rating` : "No ratings yet"}
+              </span>
             </Link>
           </div>
 
           {/* Premium Stat Cards */}
-          <div className="stat-grid">
+          <div className="stat-grid stat-grid-3">
             <StatCard
               label="Messages Processed"
               value={summary.messagesToday.toLocaleString()}
-              sub="Today's inbound & outbound"
+              sub={deliveredSub}
               to="/inbox"
               theme="blue"
               icon={MessageSquare}
               trend="+18.4%"
-            />
-            <StatCard
-              label="Delivered Today"
-              value={summary.deliveredToday.toLocaleString()}
-              sub={`${deliveryRate}% delivery success rate`}
-              to="/inbox"
-              theme="green"
-              icon={CheckCheck}
-              trend="+12.1%"
             />
             <StatCard
               label="Open Conversations"
@@ -368,15 +397,6 @@ export function DashboardPage() {
               theme="purple"
               icon={Megaphone}
               trend="+2 this wk"
-            />
-            <StatCard
-              label="Store QR Contacts"
-              value={(summary.inviteContacts?.total ?? 0).toLocaleString()}
-              sub={`${summary.inviteContacts?.today ?? 0} today`}
-              to="/store-invite-qr"
-              theme="green"
-              icon={QrCode}
-              trend="qrs"
             />
           </div>
         </>

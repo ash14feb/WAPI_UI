@@ -69,6 +69,8 @@ export interface MessageTemplate {
   category: string | null;
   status: string;
   componentsJson: string | null;
+  /** Creation payload for DRAFT rows (absent for submitted/synced templates). */
+  draftJson?: string | null;
 }
 
 export interface CampaignCounts {
@@ -164,6 +166,31 @@ export interface DashboardSummary {
   };
   unread?: UnreadCounts;
   inviteContacts?: { total: number; today: number };
+  reviewFeedback?: { count: number; averageRating: number | null };
+}
+
+export interface AiUsageLog {
+  id: string;
+  source: string;
+  model: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+  latencyMs: number | null;
+  createdAt: string;
+}
+
+export interface AiUsageTotals {
+  requests: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+export interface AiUsagePage {
+  items: AiUsageLog[];
+  nextCursor: string | null;
+  totals: AiUsageTotals;
 }
 
 export interface StoreInvite {

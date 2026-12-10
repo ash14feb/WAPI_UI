@@ -12,6 +12,19 @@ const IRREGULAR_SPACE = /[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000\uFEFF]/;
 /** Minimum static words required per variable (Meta error 2388293). */
 const MIN_STATIC_WORDS_PER_VAR = 3;
 
+/** Characters Meta rejects in text headers (error 2388047/2388072). */
+const HEADER_EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+
+/** Meta's rules for a text HEADER: plain text only. Returns the first violation, or null. */
+export function validateHeaderText(text: string): string | null {
+  if (!text.trim()) return null;
+  if (/[\r\n]/.test(text)) return "Header cannot contain line breaks.";
+  if (/[{}]/.test(text)) return "Header cannot contain variables or braces.";
+  if (/[*_~`]/.test(text)) return "Header cannot contain formatting characters (*, _, ~, `) — Meta rejects them.";
+  if (HEADER_EMOJI.test(text)) return "Header cannot contain emojis — Meta rejects them.";
+  return null;
+}
+
 export function hasIrregularWhitespace(text: string): boolean {
   return IRREGULAR_SPACE.test(text);
 }

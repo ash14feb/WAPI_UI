@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type {
   InviteContact,
@@ -38,7 +39,11 @@ function statusBadge(status: string): string {
 }
 
 export function StoreInviteQRPage() {
-  const [tab, setTab] = useState<Tab>("codes");
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab");
+  const [tab, setTab] = useState<Tab>(
+    initialTab === "contacts" || initialTab === "reviews" ? initialTab : "codes",
+  );
   const [invites, setInvites] = useState<StoreInvite[]>([]);
   const [contacts, setContacts] = useState<InviteContact[]>([]);
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
