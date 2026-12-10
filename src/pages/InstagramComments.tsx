@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { InstagramAccount, InstagramComment, InstagramStatus } from "../api/types";
+import type { InstagramAccount, InstagramComment, InstagramMedia, InstagramStatus } from "../api/types";
 import { ButtonSpinner, LoadingSpinner } from "../components/Loader";
 import { timeAgo } from "../inbox/InboxPage";
-import { MessageSquare, RefreshCw, Search } from "lucide-react";
+import { ExternalLink, MessageSquare, RefreshCw, Search } from "lucide-react";
 
 const POLL_MS = 15000;
 
@@ -44,6 +44,16 @@ function accountTitle(a: InstagramAccount): string {
   if (a.username) return `@${a.username}`;
   if (a.name) return a.name;
   return a.igUserId;
+}
+
+function mediaThumbnail(media: InstagramMedia): string | null {
+  if (media.thumbnailUrl) return media.thumbnailUrl;
+  if (media.mediaType === "VIDEO") return null;
+  return media.mediaUrl;
+}
+
+function mediaKind(media: InstagramMedia): string {
+  return (media.mediaProductType ?? media.mediaType ?? "post").replace(/_/g, " ").toLowerCase();
 }
 
 export function InstagramCommentsPage() {
@@ -116,7 +126,9 @@ export function InstagramCommentsPage() {
   const term = search.trim().toLowerCase();
   const filtered = term
     ? comments.filter((c) =>
-        [c.text, c.fromUsername, c.fromIgUserId, c.mediaId].some((v) => v?.toLowerCase().includes(term)),
+        [c.text, c.fromUsername, c.fromIgUserId, c.mediaId, c.media?.caption].some((v) =>
+          v?.toLowerCase().includes(term),
+        ),
       )
     : comments;
 
@@ -271,7 +283,7 @@ export function InstagramCommentsPage() {
                       <span style={{ fontSize: 11, fontWeight: 700, color: "var(--brand-teal)", background: "var(--accent-light)", padding: "2px 8px", borderRadius: 999 }}>
                         via {accountLabel(c)}
                       </span>
-                      {c.mediaId && (
+                      {c.mediaId && !c.media && (
                         <span
                           style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", background: "var(--bg-subtle)", padding: "2px 8px", borderRadius: 999 }}
                           title={`Media ID ${c.mediaId}`}
@@ -295,6 +307,86 @@ export function InstagramCommentsPage() {
                         </span>
                       )}
                     </div>
+
+                    {c.media && (c.media.permalink || c.media.thumbnailUrl || c.media.mediaUrl || c.media.caption) && (
+                      <a
+                        href={c.media.permalink ?? undefined}
+                        target={c.media.permalink ? "_blank" : undefined}
+                        rel={c.media.permalink ? "noreferrer" : undefined}
+                        title={c.media.permalink ? "Open post on Instagram" : undefined}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
+                          marginTop: 10,
+                          padding: 8,
+                          maxWidth: 480,
+                          borderRadius: 10,
+                          border: "1px solid var(--border)",
+                          background: "var(--bg-subtle)",
+                          textDecoration: "none",
+                          color: "inherit",
+                        }}
+                      >
+                        {mediaThumbnail(c.media) ? (
+                          <img
+                            src={mediaThumbnail(c.media) ?? undefined}
+                            alt=""
+                            style={{
+                              width: 48,
+                              height: 48,
+                              flexShrink: 0,
+                              borderRadius: 8,
+                              objectFit: "cover",
+                              background: "var(--border)",
+                            }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              width: 48,
+                              height: 48,
+                              flexShrink: 0,
+                              borderRadius: 8,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              background: "var(--accent-light)",
+                            }}
+                          >
+                            <MessageSquare size={18} color="var(--brand-teal)" />
+                          </div>
+                        )}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 4,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              color: "var(--brand-teal)",
+                              textTransform: "uppercase",
+                              letterSpacing: 0.3,
+                            }}
+                          >
+                            {mediaKind(c.media)} post
+                            {c.media.permalink && <ExternalLink size={11} />}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: "var(--text-muted)",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {c.media.caption?.trim() || `Post …${c.media.id.slice(-6)}`}
+                          </div>
+                        </div>
+                      </a>
+                    )}
 
                     {!isBusiness && (
                       <div style={{ marginTop: 8 }}>

@@ -194,6 +194,17 @@ export interface InstagramMessage {
   createdAt: string;
 }
 
+export interface InstagramMedia {
+  id: string;
+  caption: string | null;
+  mediaType: string | null;
+  mediaProductType: string | null;
+  mediaUrl: string | null;
+  thumbnailUrl: string | null;
+  permalink: string | null;
+  fetchedAt: string;
+}
+
 export interface InstagramComment {
   id: string;
   igCommentId: string;
@@ -212,6 +223,7 @@ export interface InstagramComment {
     name: string | null;
     profilePicUrl: string | null;
   };
+  media: InstagramMedia | null;
 }
 
 export interface GoogleBusinessStatus {
