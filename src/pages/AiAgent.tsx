@@ -8,6 +8,7 @@ import { FacebookIcon, InstagramIcon, WhatsAppIcon } from "../components/BrandIc
 import {
   BookOpen,
   Brain,
+  Globe,
   KeyRound,
   MessageSquare,
   Pencil,
@@ -45,6 +46,7 @@ interface AiSettings {
   whatsappEnabled: boolean;
   instagramEnabled: boolean;
   facebookEnabled: boolean;
+  websiteEnabled: boolean;
   providerBaseUrl: string;
   hasApiKey: boolean;
   apiKeyLast4: string | null;
@@ -139,6 +141,7 @@ interface Draft {
   whatsappEnabled: boolean;
   instagramEnabled: boolean;
   facebookEnabled: boolean;
+  websiteEnabled: boolean;
   providerBaseUrl: string;
   model: string;
   apiKey: string;
@@ -167,6 +170,7 @@ function toDraft(s: AiSettings): Draft {
     whatsappEnabled: s.whatsappEnabled,
     instagramEnabled: s.instagramEnabled,
     facebookEnabled: s.facebookEnabled,
+    websiteEnabled: s.websiteEnabled,
     providerBaseUrl: s.providerBaseUrl,
     model: s.model,
     apiKey: "",
@@ -301,6 +305,7 @@ export function AiAgentPage() {
         whatsappEnabled: draft.whatsappEnabled,
         instagramEnabled: draft.instagramEnabled,
         facebookEnabled: draft.facebookEnabled,
+        websiteEnabled: draft.websiteEnabled,
         providerBaseUrl: draft.providerBaseUrl.trim(),
         model: draft.model.trim(),
         temperature: draft.temperature,
@@ -508,6 +513,7 @@ export function AiAgentPage() {
                 { key: "whatsappEnabled", label: "WhatsApp", sub: "Cloud API messages", theme: "whatsapp", icon: <WhatsAppIcon size={24} /> },
                 { key: "instagramEnabled", label: "Instagram", sub: "Direct messages", theme: "instagram", icon: <InstagramIcon size={24} /> },
                 { key: "facebookEnabled", label: "Facebook", sub: "Messenger DMs", theme: "facebook", icon: <FacebookIcon size={24} /> },
+                { key: "websiteEnabled", label: "Website", sub: "On-site chat widget", theme: "website", icon: <Globe size={24} /> },
               ] as const).map((channel) => {
                 const active = draft[channel.key];
                 return (

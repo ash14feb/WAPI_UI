@@ -61,6 +61,8 @@ function unreadLabel(count: number | undefined): string | null {
   return count > 99 ? "99+" : String(count);
 }
 
+const compactNumber = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+
 export function DashboardPage() {
   const { tenant } = useAuth();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -97,6 +99,12 @@ export function DashboardPage() {
   const unread = summary?.unread;
   const reviewCount = summary?.reviewFeedback?.count ?? 0;
   const reviewAverage = summary?.reviewFeedback?.averageRating ?? null;
+
+  const aiUsage = summary?.aiUsage;
+  const aiInput = aiUsage?.promptTokens ?? 0;
+  const aiOutput = aiUsage?.completionTokens ?? 0;
+  const aiTotal = aiUsage?.totalTokens ?? aiInput + aiOutput;
+  const aiRequests = aiUsage?.requests ?? 0;
 
   return (
     <div className="page page-wide">
@@ -365,6 +373,34 @@ export function DashboardPage() {
               <span className="featured-sub">
                 <Star size={13} fill="currentColor" />{" "}
                 {reviewAverage !== null ? `${reviewAverage.toFixed(1)} avg rating` : "No ratings yet"}
+              </span>
+            </Link>
+
+            <Link to="/settings?tab=ai-usage" className="featured-card featured-credits">
+              <span className="featured-arrow">
+                <ArrowUpRight size={18} />
+              </span>
+              <span className="featured-icon">
+                <Sparkles size={20} />
+              </span>
+              <span className="featured-kicker">AI Credits</span>
+              <span className="featured-title">Token Usage</span>
+              <span className="credit-stats">
+                <span className="credit-stat" title={`${aiInput.toLocaleString()} input tokens`}>
+                  <strong>{compactNumber.format(aiInput)}</strong>
+                  <small>Input</small>
+                </span>
+                <span className="credit-stat" title={`${aiOutput.toLocaleString()} output tokens`}>
+                  <strong>{compactNumber.format(aiOutput)}</strong>
+                  <small>Output</small>
+                </span>
+                <span className="credit-stat" title={`${aiTotal.toLocaleString()} total tokens`}>
+                  <strong>{compactNumber.format(aiTotal)}</strong>
+                  <small>Total</small>
+                </span>
+              </span>
+              <span className="featured-sub">
+                {aiRequests.toLocaleString()} AI calls logged · prompts never stored
               </span>
             </Link>
           </div>

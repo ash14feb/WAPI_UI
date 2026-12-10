@@ -147,9 +147,43 @@ export interface UnreadCounts {
   whatsapp: number;
   instagram: number;
   facebook: number;
+  website: number;
   instagramComments: number;
   facebookComments: number;
   total: number;
+}
+
+export interface WebsiteChannelSummary {
+  id: string;
+  name: string;
+  siteKey: string;
+  allowedOrigins: string[];
+  welcomeMessage: string | null;
+  primaryColor: string;
+  enabled: boolean;
+  conversationCount: number;
+  createdAt: string;
+}
+
+export interface WebsiteConversation {
+  id: string;
+  visitorId: string;
+  pageUrl: string | null;
+  lastMessageText: string | null;
+  lastMessageAt: string | null;
+  unreadCount: number;
+  status: string;
+  channel: { id: string; name: string; primaryColor: string };
+}
+
+export interface WebsiteMessage {
+  id: string;
+  conversationId?: string;
+  direction: "INBOUND" | "OUTBOUND";
+  messageType: string;
+  textContent: string | null;
+  status: string;
+  createdAt: string;
 }
 
 export interface DashboardSummary {
@@ -167,6 +201,12 @@ export interface DashboardSummary {
   unread?: UnreadCounts;
   inviteContacts?: { total: number; today: number };
   reviewFeedback?: { count: number; averageRating: number | null };
+  aiUsage?: {
+    requests: number;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  } | null;
 }
 
 export interface AiUsageLog {

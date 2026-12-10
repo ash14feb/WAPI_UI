@@ -8,6 +8,7 @@ import { LoadingSpinner } from "../components/Loader";
 import { InboxTabs, useInboxPlatform } from "../components/InboxTabs";
 import { InstagramInboxPage } from "../pages/InstagramInbox";
 import { FacebookInboxPage } from "../pages/FacebookInbox";
+import { WebsiteInboxPage } from "../pages/WebsiteInbox";
 import { InstagramCommentsPage } from "../pages/InstagramComments";
 import { FacebookCommentsPage } from "../pages/FacebookComments";
 import { AllInboxView } from "./AllInboxView";
@@ -285,6 +286,7 @@ export function InboxPage() {
         {platform === "whatsapp" && <WhatsAppInboxPage />}
         {platform === "instagram" && <InstagramInboxPage embedded />}
         {platform === "facebook" && <FacebookInboxPage embedded />}
+        {platform === "website" && <WebsiteInboxPage />}
         {platform === "instagram-comments" && <InstagramCommentsPage embedded />}
         {platform === "facebook-comments" && <FacebookCommentsPage embedded />}
         {platform === "all" && <AllInboxView />}

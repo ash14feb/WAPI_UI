@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, ApiError, asArray, API_URL } from "../api/client";
-import type { WhatsappAccount, ApiKeyRecord, CreatedApiKey, ApiUsageLog, ApiUsagePage, AiUsagePage } from "../api/types";
+import type {
+  WhatsappAccount,
+  ApiKeyRecord,
+  CreatedApiKey,
+  ApiUsageLog,
+  ApiUsagePage,
+  AiUsagePage,
+  WebsiteChannelSummary,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useAccounts } from "../accounts/AccountContext";
 import {
@@ -15,9 +24,11 @@ import {
   RefreshCw,
   History,
   Sparkles,
+  Globe,
+  Power,
 } from "lucide-react";
 
-type SettingsTab = "accounts" | "api-keys" | "api-logs" | "ai-usage" | "workspace";
+type SettingsTab = "accounts" | "api-keys" | "api-logs" | "ai-usage" | "workspace" | "website";
 
 const AI_USAGE_SOURCE_LABELS: Record<string, string> = {
   AI_REPLY: "AI reply",
@@ -53,6 +64,10 @@ function maskId(val: string | null): string {
   if (!val) return "—";
   if (val.length <= 4) return "************";
   return `${"*".repeat(Math.max(0, val.length - 4))}${val.slice(-4)}`;
+}
+
+function widgetSnippet(siteKey: string): string {
+  return `<script src="${API_URL.replace(/\/$/, "")}/widget.js" data-site-key="${siteKey}" async></script>`;
 }
 
 declare global {
@@ -164,7 +179,12 @@ export function SettingsPage() {
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
   const [apiKeyBusy, setApiKeyBusy] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
-  const [tab, setTab] = useState<SettingsTab>("accounts");
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<SettingsTab>(() => {
+    const requested = searchParams.get("tab");
+    const valid: SettingsTab[] = ["accounts", "api-keys", "api-logs", "ai-usage", "workspace", "website"];
+    return valid.includes(requested as SettingsTab) ? (requested as SettingsTab) : "accounts";
+  });
   const [usageItems, setUsageItems] = useState<ApiUsageLog[]>([]);
   const [usageCursor, setUsageCursor] = useState<string | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
@@ -172,6 +192,15 @@ export function SettingsPage() {
   const [aiUsage, setAiUsage] = useState<AiUsagePage | null>(null);
   const [aiUsageLoading, setAiUsageLoading] = useState(false);
   const [aiUsageError, setAiUsageError] = useState<string | null>(null);
+  const [channels, setChannels] = useState<WebsiteChannelSummary[]>([]);
+  const [channelsLoading, setChannelsLoading] = useState(false);
+  const [channelsError, setChannelsError] = useState<string | null>(null);
+  const [channelName, setChannelName] = useState("");
+  const [channelOrigins, setChannelOrigins] = useState("");
+  const [channelWelcome, setChannelWelcome] = useState("");
+  const [channelColor, setChannelColor] = useState("#19b89a");
+  const [channelBusy, setChannelBusy] = useState(false);
+  const [copiedSiteKey, setCopiedSiteKey] = useState<string | null>(null);
   const canManageKeys = ["OWNER", "ADMIN"].includes((user?.role ?? "").toUpperCase());
   const docsUrl = API_URL ? `${API_URL.replace(/\/$/, "")}/api/public/docs` : "/api/public/docs";
 
@@ -238,14 +267,99 @@ export function SettingsPage() {
     [canManageKeys],
   );
 
-  const selectTab = useCallback(
-    (next: SettingsTab) => {
-      setTab(next);
-      if (next === "api-logs" && usageItems.length === 0) void loadApiUsage();
-      if (next === "ai-usage" && !aiUsage) void loadAiUsage();
-    },
-    [aiUsage, loadAiUsage, loadApiUsage, usageItems.length],
-  );
+  const loadChannels = useCallback(async () => {
+    setChannelsLoading(true);
+    try {
+      const data = await api<{ items: WebsiteChannelSummary[] }>("/api/v1/website/channels");
+      setChannels(data.items ?? []);
+      setChannelsError(null);
+    } catch (err) {
+      setChannelsError(err instanceof ApiError ? err.message : "Failed to load website channels");
+    } finally {
+      setChannelsLoading(false);
+    }
+  }, []);
+
+  const selectTab = useCallback((next: SettingsTab) => {
+    setTab(next);
+  }, []);
+
+  async function createWebsiteChannel() {
+    if (!canManageKeys || channelBusy) return;
+    const name = channelName.trim();
+    const origins = channelOrigins.trim();
+    if (!name || !origins) {
+      setChannelsError("Channel name and at least one allowed origin are required.");
+      return;
+    }
+    setChannelBusy(true);
+    setChannelsError(null);
+    try {
+      await api("/api/v1/website/channels", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          allowedOrigins: origins,
+          welcomeMessage: channelWelcome.trim() || null,
+          primaryColor: channelColor,
+        }),
+      });
+      setChannelName("");
+      setChannelOrigins("");
+      setChannelWelcome("");
+      setChannelColor("#19b89a");
+      await loadChannels();
+    } catch (err) {
+      setChannelsError(err instanceof ApiError ? err.message : "Failed to create website channel");
+    } finally {
+      setChannelBusy(false);
+    }
+  }
+
+  async function toggleWebsiteChannel(channel: WebsiteChannelSummary) {
+    setChannelBusy(true);
+    setChannelsError(null);
+    try {
+      await api(`/api/v1/website/channels/${channel.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: !channel.enabled }),
+      });
+      await loadChannels();
+    } catch (err) {
+      setChannelsError(err instanceof ApiError ? err.message : "Failed to update website channel");
+    } finally {
+      setChannelBusy(false);
+    }
+  }
+
+  async function deleteWebsiteChannel(channel: WebsiteChannelSummary) {
+    if (
+      !window.confirm(
+        `Delete “${channel.name}”? The widget on your site stops working and this channel's conversations are removed.`,
+      )
+    )
+      return;
+    setChannelBusy(true);
+    setChannelsError(null);
+    try {
+      await api(`/api/v1/website/channels/${channel.id}`, { method: "DELETE" });
+      await loadChannels();
+    } catch (err) {
+      setChannelsError(err instanceof ApiError ? err.message : "Failed to delete website channel");
+    } finally {
+      setChannelBusy(false);
+    }
+  }
+
+  async function copyWidgetSnippet(siteKey: string) {
+    try {
+      await navigator.clipboard.writeText(widgetSnippet(siteKey));
+      setCopiedSiteKey(siteKey);
+      setTimeout(() => setCopiedSiteKey((prev) => (prev === siteKey ? null : prev)), 2000);
+    } catch {
+      setChannelsError("Clipboard unavailable — select and copy the snippet manually.");
+    }
+  }
 
   /** Embedded Signup: FB popup → session info (WABA/phone IDs) + code → backend exchange/subscribe/register. */
   const connectWhatsapp = useCallback(async () => {
@@ -328,6 +442,15 @@ export function SettingsPage() {
   useEffect(() => {
     void loadApiKeys();
   }, [loadApiKeys]);
+
+  useEffect(() => {
+    if (tab === "api-logs" && usageItems.length === 0) void loadApiUsage();
+    if (tab === "ai-usage" && !aiUsage) void loadAiUsage();
+  }, [tab, usageItems.length, aiUsage, loadApiUsage, loadAiUsage]);
+
+  useEffect(() => {
+    if (tab === "website" && channels.length === 0) void loadChannels();
+  }, [tab, channels.length, loadChannels]);
 
   function toggleApiKeyScope(value: string) {
     setApiKeyScopes((prev) =>
@@ -481,6 +604,15 @@ export function SettingsPage() {
           onClick={() => selectTab("ai-usage")}
         >
           <Sparkles size={15} /> AI Usage
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "website"}
+          className={`seg-tab${tab === "website" ? " active" : ""}`}
+          onClick={() => selectTab("website")}
+        >
+          <Globe size={15} /> Website
         </button>
         <button
           type="button"
@@ -1070,6 +1202,237 @@ export function SettingsPage() {
       {tab === "ai-usage" && !canManageKeys && (
         <section className="card" style={{ marginBottom: 0 }}>
           <div className="muted small">Only workspace OWNER/ADMIN accounts can view AI usage.</div>
+        </section>
+      )}
+      {tab === "website" && (
+        <section className="card" style={{ marginBottom: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+            <h2>
+              <Globe size={20} color="var(--brand-teal)" />
+              <span>Website Chat Channels</span>
+            </h2>
+            <span className="badge badge-approved">Embeddable widget</span>
+          </div>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            Drop the snippet below into any site you own. Visitor messages arrive in{" "}
+            <strong>Inbox → Website</strong>. When the Website channel is switched on in AI Agent,
+            the configured AI replies automatically; pause it per conversation from the inbox.
+            Each channel only accepts requests from its allowed origins.
+          </p>
+
+          {channelsError && <div className="error">{channelsError}</div>}
+
+          {canManageKeys ? (
+            <div
+              style={{
+                background: "var(--bg)",
+                border: "1px solid var(--border)",
+                borderRadius: "10px",
+                padding: "1rem",
+                marginBottom: "1.25rem",
+              }}
+            >
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem" }}>
+                <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                  <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                    Channel name
+                  </span>
+                  <input
+                    value={channelName}
+                    onChange={(e) => setChannelName(e.target.value.slice(0, 80))}
+                    placeholder="Brand storefront"
+                    disabled={channelBusy}
+                    style={{
+                      padding: "0.5rem 0.6rem",
+                      borderRadius: "8px",
+                      border: "1px solid var(--border)",
+                      background: "var(--panel)",
+                      color: "var(--text)",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                </label>
+                <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                  <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                    Allowed origins
+                  </span>
+                  <textarea
+                    value={channelOrigins}
+                    onChange={(e) => setChannelOrigins(e.target.value)}
+                    placeholder={"https://shop.example.com\nhttps://*.example.com"}
+                    rows={2}
+                    disabled={channelBusy}
+                    style={{
+                      padding: "0.5rem 0.6rem",
+                      borderRadius: "8px",
+                      border: "1px solid var(--border)",
+                      background: "var(--panel)",
+                      color: "var(--text)",
+                      fontSize: "0.8rem",
+                      fontFamily: "var(--font-mono)",
+                      resize: "vertical",
+                    }}
+                  />
+                </label>
+                <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                  <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                    Welcome message
+                  </span>
+                  <input
+                    value={channelWelcome}
+                    onChange={(e) => setChannelWelcome(e.target.value.slice(0, 2000))}
+                    placeholder="Hi! How can we help?"
+                    disabled={channelBusy}
+                    style={{
+                      padding: "0.5rem 0.6rem",
+                      borderRadius: "8px",
+                      border: "1px solid var(--border)",
+                      background: "var(--panel)",
+                      color: "var(--text)",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                </label>
+                <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                  <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                    Widget color
+                  </span>
+                  <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                    <input
+                      type="color"
+                      value={channelColor}
+                      onChange={(e) => setChannelColor(e.target.value)}
+                      disabled={channelBusy}
+                      style={{ width: "3rem", height: "2.25rem", border: "none", background: "transparent", cursor: "pointer" }}
+                    />
+                    <span className="mono" style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                      {channelColor}
+                    </span>
+                  </div>
+                </label>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginTop: "0.9rem" }}>
+                <button
+                  className="primary-btn"
+                  style={{ fontSize: "0.8rem", padding: "0.5rem 0.9rem", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+                  onClick={() => void createWebsiteChannel()}
+                  disabled={channelBusy || !channelName.trim() || !channelOrigins.trim()}
+                >
+                  <Plus size={15} />
+                  <span>{channelBusy ? "Working…" : "Create channel"}</span>
+                </button>
+                <span className="muted tiny">
+                  One origin per line; <span className="mono">https://*.example.com</span> covers all subdomains.
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="muted small" style={{ marginBottom: "1rem" }}>
+              Only workspace OWNER/ADMIN accounts can create or edit website channels.
+            </div>
+          )}
+
+          {channelsLoading && channels.length === 0 ? (
+            <div className="muted small">Loading website channels…</div>
+          ) : channels.length === 0 ? (
+            <div className="muted small">No website channels yet.</div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+              {channels.map((channel) => (
+                <div
+                  key={channel.id}
+                  style={{
+                    background: "var(--bg)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "10px",
+                    padding: "1rem",
+                    opacity: channel.enabled ? 1 : 0.75,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                        <span
+                          style={{
+                            width: 10,
+                            height: 10,
+                            borderRadius: 999,
+                            background: channel.primaryColor,
+                            display: "inline-block",
+                          }}
+                        />
+                        <strong style={{ fontSize: "0.95rem" }}>{channel.name}</strong>
+                        <span className={`badge badge-${channel.enabled ? "approved" : "rejected"}`}>
+                          {channel.enabled ? "Active" : "Disabled"}
+                        </span>
+                      </div>
+                      <div className="muted tiny" style={{ marginTop: "0.25rem" }}>
+                        {channel.conversationCount} conversation(s) ·{" "}
+                        {channel.allowedOrigins.length} origin(s): {channel.allowedOrigins.join(", ")}
+                      </div>
+                    </div>
+                    {canManageKeys && (
+                      <div style={{ display: "flex", gap: "0.4rem" }}>
+                        <button
+                          className="secondary-btn"
+                          style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
+                          onClick={() => void toggleWebsiteChannel(channel)}
+                          disabled={channelBusy}
+                          title={channel.enabled ? "Disable widget on this channel" : "Enable widget again"}
+                        >
+                          <Power size={13} />
+                          <span>{channel.enabled ? "Disable" : "Enable"}</span>
+                        </button>
+                        <button
+                          className="secondary-btn"
+                          style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
+                          onClick={() => void deleteWebsiteChannel(channel)}
+                          disabled={channelBusy}
+                        >
+                          <Trash2 size={13} />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.5rem",
+                      flexWrap: "wrap",
+                      marginTop: "0.75rem",
+                      background: "var(--panel)",
+                      border: "1px solid var(--border-subtle)",
+                      borderRadius: "8px",
+                      padding: "0.6rem 0.7rem",
+                    }}
+                  >
+                    <code
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontSize: "0.74rem",
+                        wordBreak: "break-all",
+                        flex: "1 1 320px",
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      {widgetSnippet(channel.siteKey)}
+                    </code>
+                    <button
+                      className="secondary-btn"
+                      style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
+                      onClick={() => void copyWidgetSnippet(channel.siteKey)}
+                    >
+                      <Copy size={13} />
+                      <span>{copiedSiteKey === channel.siteKey ? "Copied" : "Copy snippet"}</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
       {tab === "workspace" && (

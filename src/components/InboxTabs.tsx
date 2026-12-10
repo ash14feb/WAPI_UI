@@ -4,13 +4,14 @@ import {
   InstagramIcon,
   WhatsAppIcon,
 } from "./BrandIcons";
-import { LayoutGrid } from "lucide-react";
+import { Globe, LayoutGrid } from "lucide-react";
 import { useUnreadCounts } from "../inbox/useUnreadCounts";
 
 export type InboxPlatform =
   | "whatsapp"
   | "instagram"
   | "facebook"
+  | "website"
   | "instagram-comments"
   | "facebook-comments"
   | "all";
@@ -19,6 +20,7 @@ const PLATFORM_IDS: InboxPlatform[] = [
   "whatsapp",
   "instagram",
   "facebook",
+  "website",
   "instagram-comments",
   "facebook-comments",
   "all",
@@ -40,6 +42,8 @@ function TabIcon({ platform }: { platform: InboxPlatform }) {
     case "facebook":
     case "facebook-comments":
       return <FacebookIcon size={16} />;
+    case "website":
+      return <Globe size={16} />;
     default:
       return <LayoutGrid size={16} />;
   }
@@ -49,6 +53,7 @@ const TABS: Array<{ id: InboxPlatform; label: string; href: string }> = [
   { id: "whatsapp", label: "WhatsApp", href: "/inbox" },
   { id: "instagram", label: "Instagram", href: "/inbox?platform=instagram" },
   { id: "facebook", label: "Facebook", href: "/inbox?platform=facebook" },
+  { id: "website", label: "Website", href: "/inbox?platform=website" },
   { id: "instagram-comments", label: "Instagram Comments", href: "/inbox?platform=instagram-comments" },
   { id: "facebook-comments", label: "Facebook Comments", href: "/inbox?platform=facebook-comments" },
   { id: "all", label: "ALL", href: "/inbox?platform=all" },
@@ -62,6 +67,7 @@ export function InboxTabs() {
     if (!unread) return null;
     if (id === "instagram-comments") return unread.instagramComments > 0 ? unread.instagramComments : null;
     if (id === "facebook-comments") return unread.facebookComments > 0 ? unread.facebookComments : null;
+    if (id === "website") return unread.website > 0 ? unread.website : null;
     return null;
   };
 

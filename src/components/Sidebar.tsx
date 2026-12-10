@@ -39,6 +39,8 @@ interface NavLinkItem {
   label: string;
   icon: LucideIcon;
   children?: NavChild[];
+  groupKey?: string;
+  linkParent?: boolean;
 }
 
 const SECTIONS: Array<{ caption: string; links: NavLinkItem[] }> = [
@@ -52,14 +54,21 @@ const SECTIONS: Array<{ caption: string; links: NavLinkItem[] }> = [
   {
     caption: "Engage",
     links: [
-      { to: "/templates", label: "Templates", icon: FileText },
-      { to: "/ai-template", label: "AI Templates", icon: Sparkles },
+      {
+        to: "/templates",
+        label: "Templates",
+        icon: FileText,
+        groupKey: "templates",
+        linkParent: true,
+        children: [{ to: "/ai-template", label: "AI Templates", icon: Sparkles }],
+      },
       { to: "/campaigns", label: "Campaigns", icon: SendHorizontal },
       { to: "/contacts", label: "Contacts", icon: Users },
       {
         to: "/google-business",
         label: "Google Business",
         icon: Star,
+        groupKey: "google",
         children: [
           { to: "/reviews", label: "Reviews", icon: Star },
           { to: "/photos", label: "Photos", icon: Images },
@@ -82,6 +91,11 @@ const SECTIONS: Array<{ caption: string; links: NavLinkItem[] }> = [
 ];
 
 const GOOGLE_GROUP_KEY = "unilead.googleBusinessOpen";
+const TEMPLATES_GROUP_KEY = "unilead.templatesOpen";
+const GROUP_STORAGE_KEYS: Record<string, string> = {
+  google: GOOGLE_GROUP_KEY,
+  templates: TEMPLATES_GROUP_KEY,
+};
 
 function badgeFor(to: string, unread: UnreadCounts | null): number | null {
   if (!unread) return null;
@@ -107,12 +121,16 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
   const { user, tenant, logout } = useAuth();
   const navigate = useNavigate();
   const unread = useUnreadCounts();
-  const [googleOpen, setGoogleOpen] = useState(() => localStorage.getItem(GOOGLE_GROUP_KEY) !== "0");
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => ({
+    google: localStorage.getItem(GOOGLE_GROUP_KEY) !== "0",
+    templates: localStorage.getItem(TEMPLATES_GROUP_KEY) === "1",
+  }));
 
-  function toggleGoogleGroup() {
-    setGoogleOpen((open) => {
-      localStorage.setItem(GOOGLE_GROUP_KEY, open ? "0" : "1");
-      return !open;
+  function toggleGroup(key: string) {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      localStorage.setItem(GROUP_STORAGE_KEYS[key] ?? key, next[key] ? "1" : "0");
+      return next;
     });
   }
 
@@ -167,22 +185,52 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
               {section.links.map((l) => {
                 const Icon = l.icon;
                 if (l.children) {
+                  const groupKey = l.groupKey ?? l.to;
+                  const open = openGroups[groupKey] ?? false;
                   return (
                     <li key={l.to}>
-                      <button
-                        type="button"
-                        className={`side-link side-group-toggle${googleOpen ? " open" : ""}`}
-                        onClick={toggleGoogleGroup}
-                        title={collapsed ? l.label : undefined}
-                        aria-expanded={googleOpen}
-                      >
-                        <span className="side-icon">
-                          <Icon size={18} />
-                        </span>
-                        <span className="side-label">{l.label}</span>
-                        <ChevronDown size={14} className="side-chevron" />
-                      </button>
-                      {googleOpen && !collapsed && (
+                      <div className="side-group-row">
+                        {l.linkParent ? (
+                          <NavLink
+                            to={l.to}
+                            title={collapsed ? l.label : undefined}
+                            className={({ isActive }) => `side-link side-group-link${isActive ? " active" : ""}`}
+                            onClick={() => onClose?.()}
+                          >
+                            <span className="side-icon">
+                              <Icon size={18} />
+                            </span>
+                            <span className="side-label">{l.label}</span>
+                          </NavLink>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`side-link side-group-toggle${open ? " open" : ""}`}
+                            onClick={() => toggleGroup(groupKey)}
+                            title={collapsed ? l.label : undefined}
+                            aria-expanded={open}
+                          >
+                            <span className="side-icon">
+                              <Icon size={18} />
+                            </span>
+                            <span className="side-label">{l.label}</span>
+                            <ChevronDown size={14} className="side-chevron" />
+                          </button>
+                        )}
+                        {l.linkParent && !collapsed && (
+                          <button
+                            type="button"
+                            className={`side-group-caret${open ? " open" : ""}`}
+                            onClick={() => toggleGroup(groupKey)}
+                            aria-expanded={open}
+                            aria-label={`${open ? "Collapse" : "Expand"} ${l.label}`}
+                            title={`${open ? "Collapse" : "Expand"} ${l.label}`}
+                          >
+                            <ChevronDown size={14} />
+                          </button>
+                        )}
+                      </div>
+                      {open && !collapsed && (
                         <ul className="side-subnav">
                           {l.children.map((child) => {
                             const ChildIcon = child.icon;
