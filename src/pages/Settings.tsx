@@ -13,10 +13,11 @@ import {
   Copy,
   Trash2,
   RefreshCw,
-  ChevronDown,
   History,
   Sparkles,
 } from "lucide-react";
+
+type SettingsTab = "accounts" | "api-keys" | "api-logs" | "ai-usage" | "workspace";
 
 const AI_USAGE_SOURCE_LABELS: Record<string, string> = {
   AI_REPLY: "AI reply",
@@ -163,12 +164,11 @@ export function SettingsPage() {
   const [apiKeyError, setApiKeyError] = useState<string | null>(null);
   const [apiKeyBusy, setApiKeyBusy] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
-  const [usageOpen, setUsageOpen] = useState(false);
+  const [tab, setTab] = useState<SettingsTab>("accounts");
   const [usageItems, setUsageItems] = useState<ApiUsageLog[]>([]);
   const [usageCursor, setUsageCursor] = useState<string | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
-  const [aiUsageOpen, setAiUsageOpen] = useState(false);
   const [aiUsage, setAiUsage] = useState<AiUsagePage | null>(null);
   const [aiUsageLoading, setAiUsageLoading] = useState(false);
   const [aiUsageError, setAiUsageError] = useState<string | null>(null);
@@ -216,14 +216,6 @@ export function SettingsPage() {
     [canManageKeys],
   );
 
-  const toggleUsage = useCallback(() => {
-    setUsageOpen((open) => {
-      const next = !open;
-      if (next && usageItems.length === 0) void loadApiUsage();
-      return next;
-    });
-  }, [loadApiUsage, usageItems.length]);
-
   const loadAiUsage = useCallback(
     async (cursor?: string) => {
       if (!canManageKeys) return;
@@ -246,13 +238,14 @@ export function SettingsPage() {
     [canManageKeys],
   );
 
-  const toggleAiUsage = useCallback(() => {
-    setAiUsageOpen((open) => {
-      const next = !open;
-      if (next && !aiUsage) void loadAiUsage();
-      return next;
-    });
-  }, [loadAiUsage, aiUsage]);
+  const selectTab = useCallback(
+    (next: SettingsTab) => {
+      setTab(next);
+      if (next === "api-logs" && usageItems.length === 0) void loadApiUsage();
+      if (next === "ai-usage" && !aiUsage) void loadAiUsage();
+    },
+    [aiUsage, loadAiUsage, loadApiUsage, usageItems.length],
+  );
 
   /** Embedded Signup: FB popup → session info (WABA/phone IDs) + code → backend exchange/subscribe/register. */
   const connectWhatsapp = useCallback(async () => {
@@ -452,9 +445,56 @@ export function SettingsPage() {
         </div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.5rem" }}>
-        {/* Connected WhatsApp Account Card */}
-        <section className="card" style={{ gridColumn: "1 / -1", marginBottom: 0 }}>
+      <div className="seg-tabs" role="tablist" style={{ display: "flex", flexWrap: "wrap" }}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "accounts"}
+          className={`seg-tab${tab === "accounts" ? " active" : ""}`}
+          onClick={() => selectTab("accounts")}
+        >
+          <ShieldCheck size={15} /> WhatsApp
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "api-keys"}
+          className={`seg-tab${tab === "api-keys" ? " active" : ""}`}
+          onClick={() => selectTab("api-keys")}
+        >
+          <KeyRound size={15} /> API Keys
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "api-logs"}
+          className={`seg-tab${tab === "api-logs" ? " active" : ""}`}
+          onClick={() => selectTab("api-logs")}
+        >
+          <History size={15} /> API Logs
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "ai-usage"}
+          className={`seg-tab${tab === "ai-usage" ? " active" : ""}`}
+          onClick={() => selectTab("ai-usage")}
+        >
+          <Sparkles size={15} /> AI Usage
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "workspace"}
+          className={`seg-tab${tab === "workspace" ? " active" : ""}`}
+          onClick={() => selectTab("workspace")}
+        >
+          <Building size={15} /> Workspace
+        </button>
+      </div>
+
+      {tab === "accounts" && (
+        <section className="card" style={{ marginBottom: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.25rem" }}>
             <h2>
               <ShieldCheck size={20} color="var(--brand-teal)" />
@@ -589,9 +629,10 @@ export function SettingsPage() {
             })
           )}
         </section>
+      )}
 
-        {/* Public API Keys Card */}
-        <section className="card" style={{ gridColumn: "1 / -1", marginBottom: 0 }}>
+      {tab === "api-keys" && (
+        <section className="card" style={{ marginBottom: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
             <h2>
               <KeyRound size={20} color="var(--brand-teal)" />
@@ -803,231 +844,235 @@ export function SettingsPage() {
                 })
               )}
 
-              <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.75rem" }}>
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={toggleUsage}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.78rem" }}
-                  aria-expanded={usageOpen}
-                >
-                  <History size={14} />
-                  <span>API usage</span>
-                  <ChevronDown
-                    size={14}
-                    style={{ transform: usageOpen ? "rotate(180deg)" : undefined, transition: "transform 0.15s ease" }}
-                  />
-                </button>
-
-                {usageOpen && (
-                  <div style={{ marginTop: "0.75rem", display: "flex", flexDirection: "column", gap: "0.6rem" }}>
-                    <p className="muted tiny" style={{ margin: 0 }}>
-                      Metadata only: key, method, path, status, latency, IP and masked recipient. Message
-                      bodies are never stored.
-                    </p>
-                    {usageError && <div className="error">{usageError}</div>}
-                    {usageLoading && usageItems.length === 0 ? (
-                      <div className="muted small">Loading usage…</div>
-                    ) : usageItems.length === 0 ? (
-                      <div className="muted small">No API calls logged yet.</div>
-                    ) : (
-                      <div style={{ overflowX: "auto" }}>
-                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
-                          <thead>
-                            <tr style={{ textAlign: "left", color: "var(--text-muted)" }}>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>Time</th>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>Key</th>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>Request</th>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>Status</th>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>ms</th>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>IP</th>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>Recipient</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {usageItems.map((row) => (
-                              <tr key={row.id} style={{ borderTop: "1px solid var(--border)" }}>
-                                <td style={{ padding: "0.35rem 0.5rem", whiteSpace: "nowrap" }}>
-                                  {new Date(row.createdAt).toLocaleString()}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem" }}>
-                                  <span className="mono" title={row.keyPrefix}>
-                                    {row.keyName}
-                                  </span>
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem" }}>
-                                  <span className="mono">
-                                    {row.method} {row.path}
-                                  </span>
-                                </td>
-                                <td
-                                  style={{
-                                    padding: "0.35rem 0.5rem",
-                                    fontWeight: 700,
-                                    color:
-                                      row.statusCode >= 500
-                                        ? "#dc2626"
-                                        : row.statusCode >= 400
-                                          ? "#b45309"
-                                          : "#15803d",
-                                  }}
-                                >
-                                  {row.statusCode}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem" }}>{row.durationMs}</td>
-                                <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
-                                  {row.ip ?? "—"}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
-                                  {row.recipientMasked ?? "—"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                    {usageCursor && (
-                      <button
-                        className="secondary-btn"
-                        style={{ alignSelf: "flex-start", fontSize: "0.75rem" }}
-                        disabled={usageLoading}
-                        onClick={() => void loadApiUsage(usageCursor)}
-                      >
-                        {usageLoading ? "Loading…" : "Load more"}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
             </div>
           ) : (
             <div className="muted small">Only workspace OWNER/ADMIN accounts can manage API keys.</div>
           )}
         </section>
+      )}
 
-        {/* AI Token Usage Card */}
-        {canManageKeys && (
-          <section className="card" style={{ gridColumn: "1 / -1", marginBottom: 0 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
-              <h2>
-                <Sparkles size={20} color="var(--brand-teal)" />
-                <span>AI Token Usage</span>
-              </h2>
-              <span className="badge badge-approved">Metadata only</span>
-            </div>
-            <p className="muted small" style={{ marginTop: 0 }}>
-              Input, output and total tokens for every AI provider call. Prompts and replies are never stored.
-            </p>
-            <button
-              type="button"
-              className="secondary-btn"
-              onClick={toggleAiUsage}
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.78rem" }}
-              aria-expanded={aiUsageOpen}
-            >
-              <History size={14} />
-              <span>Usage log</span>
-              <ChevronDown
-                size={14}
-                style={{ transform: aiUsageOpen ? "rotate(180deg)" : undefined, transition: "transform 0.15s ease" }}
-              />
-            </button>
-
-            {aiUsageOpen && (
-              <div style={{ marginTop: "0.75rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                {aiUsageError && <div className="error">{aiUsageError}</div>}
-                {aiUsageLoading && !aiUsage ? (
-                  <div className="muted small">Loading AI usage…</div>
-                ) : !aiUsage ? null : (
-                  <>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "0.75rem" }}>
-                      {[
-                        { label: "Requests", value: aiUsage.totals.requests },
-                        { label: "Input tokens", value: aiUsage.totals.promptTokens },
-                        { label: "Output tokens", value: aiUsage.totals.completionTokens },
-                        { label: "Total tokens", value: aiUsage.totals.totalTokens },
-                      ].map((metric) => (
-                        <div
-                          key={metric.label}
-                          style={{
-                            background: "var(--bg)",
-                            border: "1px solid var(--border)",
-                            borderRadius: "10px",
-                            padding: "0.65rem 0.8rem",
-                          }}
-                        >
-                          <div className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
-                            {metric.label}
-                          </div>
-                          <div style={{ fontSize: "1.15rem", fontWeight: 700, fontFeatureSettings: '"tnum" 1' }}>
-                            {metric.value.toLocaleString()}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    {aiUsage.items.length === 0 ? (
-                      <div className="muted small">No AI calls logged yet.</div>
-                    ) : (
-                      <div style={{ overflowX: "auto" }}>
-                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
-                          <thead>
-                            <tr style={{ textAlign: "left", color: "var(--text-muted)" }}>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>Time</th>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>Source</th>
-                              <th style={{ padding: "0.35rem 0.5rem" }}>Model</th>
-                              <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Input</th>
-                              <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Output</th>
-                              <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Total</th>
-                              <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>ms</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {aiUsage.items.map((row) => (
-                              <tr key={row.id} style={{ borderTop: "1px solid var(--border)" }}>
-                                <td style={{ padding: "0.35rem 0.5rem", whiteSpace: "nowrap" }}>
-                                  {new Date(row.createdAt).toLocaleString()}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem" }}>
-                                  {AI_USAGE_SOURCE_LABELS[row.source] ?? row.source}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
-                                  {row.model ?? "—"}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontFeatureSettings: '"tnum" 1' }}>
-                                  {formatTokens(row.promptTokens)}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontFeatureSettings: '"tnum" 1' }}>
-                                  {formatTokens(row.completionTokens)}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontWeight: 700, fontFeatureSettings: '"tnum" 1' }}>
-                                  {formatTokens(row.totalTokens)}
-                                </td>
-                                <td style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>{row.latencyMs ?? "—"}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                    {aiUsage.nextCursor && (
-                      <button
-                        className="secondary-btn"
-                        style={{ alignSelf: "flex-start", fontSize: "0.75rem" }}
-                        disabled={aiUsageLoading}
-                        onClick={() => void loadAiUsage(aiUsage.nextCursor ?? undefined)}
+      {tab === "api-logs" && canManageKeys && (
+        <section className="card" style={{ marginBottom: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+            <h2>
+              <History size={20} color="var(--brand-teal)" />
+              <span>API Usage Log</span>
+            </h2>
+            <span className="badge badge-approved">Metadata only</span>
+          </div>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            Metadata only: key, method, path, status, latency, IP and masked recipient. Message bodies are never stored.
+          </p>
+          {usageError && <div className="error">{usageError}</div>}
+          {usageLoading && usageItems.length === 0 ? (
+            <div className="muted small">Loading usage…</div>
+          ) : usageItems.length === 0 ? (
+            <div className="muted small">No API calls logged yet.</div>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
+                <thead>
+                  <tr style={{ textAlign: "left", color: "var(--text-muted)" }}>
+                    <th style={{ padding: "0.35rem 0.5rem" }}>Time</th>
+                    <th style={{ padding: "0.35rem 0.5rem" }}>Key</th>
+                    <th style={{ padding: "0.35rem 0.5rem" }}>Request</th>
+                    <th style={{ padding: "0.35rem 0.5rem" }}>Status</th>
+                    <th style={{ padding: "0.35rem 0.5rem" }}>ms</th>
+                    <th style={{ padding: "0.35rem 0.5rem" }}>IP</th>
+                    <th style={{ padding: "0.35rem 0.5rem" }}>Recipient</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usageItems.map((row) => (
+                    <tr key={row.id} style={{ borderTop: "1px solid var(--border)" }}>
+                      <td style={{ padding: "0.35rem 0.5rem", whiteSpace: "nowrap" }}>
+                        {new Date(row.createdAt).toLocaleString()}
+                      </td>
+                      <td style={{ padding: "0.35rem 0.5rem" }}>
+                        <span className="mono" title={row.keyPrefix}>
+                          {row.keyName}
+                        </span>
+                      </td>
+                      <td style={{ padding: "0.35rem 0.5rem" }}>
+                        <span className="mono">
+                          {row.method} {row.path}
+                        </span>
+                      </td>
+                      <td
+                        style={{
+                          padding: "0.35rem 0.5rem",
+                          fontWeight: 700,
+                          color:
+                            row.statusCode >= 500
+                              ? "#dc2626"
+                              : row.statusCode >= 400
+                                ? "#b45309"
+                                : "#15803d",
+                        }}
                       >
-                        {aiUsageLoading ? "Loading…" : "Load more"}
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
+                        {row.statusCode}
+                      </td>
+                      <td style={{ padding: "0.35rem 0.5rem" }}>{row.durationMs}</td>
+                      <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
+                        {row.ip ?? "—"}
+                      </td>
+                      <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
+                        {row.recipientMasked ?? "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div style={{ display: "flex", gap: "0.6rem", marginTop: "0.9rem" }}>
+            {usageCursor && (
+              <button
+                className="secondary-btn"
+                style={{ fontSize: "0.75rem" }}
+                disabled={usageLoading}
+                onClick={() => void loadApiUsage(usageCursor)}
+              >
+                {usageLoading ? "Loading…" : "Load more"}
+              </button>
             )}
-          </section>
-        )}
+            <button
+              className="secondary-btn"
+              style={{ fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+              disabled={usageLoading}
+              onClick={() => void loadApiUsage()}
+            >
+              <RefreshCw size={13} />
+              <span>Refresh</span>
+            </button>
+          </div>
+        </section>
+      )}
 
-        {/* Workspace & Org Profile Card */}
+      {tab === "api-logs" && !canManageKeys && (
+        <section className="card" style={{ marginBottom: 0 }}>
+          <div className="muted small">Only workspace OWNER/ADMIN accounts can view API logs.</div>
+        </section>
+      )}
+
+      {tab === "ai-usage" && canManageKeys && (
+        <section className="card" style={{ marginBottom: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+            <h2>
+              <Sparkles size={20} color="var(--brand-teal)" />
+              <span>AI Token Usage</span>
+            </h2>
+            <span className="badge badge-approved">Metadata only</span>
+          </div>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            Input, output and total tokens for every AI provider call. Prompts and replies are never stored.
+          </p>
+          {aiUsageError && <div className="error">{aiUsageError}</div>}
+          {aiUsageLoading && !aiUsage ? (
+            <div className="muted small">Loading AI usage…</div>
+          ) : !aiUsage ? null : (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "0.75rem", marginBottom: "1rem" }}>
+                {[
+                  { label: "Requests", value: aiUsage.totals.requests },
+                  { label: "Input tokens", value: aiUsage.totals.promptTokens },
+                  { label: "Output tokens", value: aiUsage.totals.completionTokens },
+                  { label: "Total tokens", value: aiUsage.totals.totalTokens },
+                ].map((metric) => (
+                  <div
+                    key={metric.label}
+                    style={{
+                      background: "var(--bg)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      padding: "0.65rem 0.8rem",
+                    }}
+                  >
+                    <div className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                      {metric.label}
+                    </div>
+                    <div style={{ fontSize: "1.15rem", fontWeight: 700, fontFeatureSettings: '"tnum" 1' }}>
+                      {metric.value.toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {aiUsage.items.length === 0 ? (
+                <div className="muted small">No AI calls logged yet.</div>
+              ) : (
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
+                    <thead>
+                      <tr style={{ textAlign: "left", color: "var(--text-muted)" }}>
+                        <th style={{ padding: "0.35rem 0.5rem" }}>Time</th>
+                        <th style={{ padding: "0.35rem 0.5rem" }}>Source</th>
+                        <th style={{ padding: "0.35rem 0.5rem" }}>Model</th>
+                        <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Input</th>
+                        <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Output</th>
+                        <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>Total</th>
+                        <th style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>ms</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {aiUsage.items.map((row) => (
+                        <tr key={row.id} style={{ borderTop: "1px solid var(--border)" }}>
+                          <td style={{ padding: "0.35rem 0.5rem", whiteSpace: "nowrap" }}>
+                            {new Date(row.createdAt).toLocaleString()}
+                          </td>
+                          <td style={{ padding: "0.35rem 0.5rem" }}>
+                            {AI_USAGE_SOURCE_LABELS[row.source] ?? row.source}
+                          </td>
+                          <td style={{ padding: "0.35rem 0.5rem" }} className="mono">
+                            {row.model ?? "—"}
+                          </td>
+                          <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontFeatureSettings: '"tnum" 1' }}>
+                            {formatTokens(row.promptTokens)}
+                          </td>
+                          <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontFeatureSettings: '"tnum" 1' }}>
+                            {formatTokens(row.completionTokens)}
+                          </td>
+                          <td style={{ padding: "0.35rem 0.5rem", textAlign: "right", fontWeight: 700, fontFeatureSettings: '"tnum" 1' }}>
+                            {formatTokens(row.totalTokens)}
+                          </td>
+                          <td style={{ padding: "0.35rem 0.5rem", textAlign: "right" }}>{row.latencyMs ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div style={{ display: "flex", gap: "0.6rem", marginTop: "0.9rem" }}>
+                {aiUsage.nextCursor && (
+                  <button
+                    className="secondary-btn"
+                    style={{ fontSize: "0.75rem" }}
+                    disabled={aiUsageLoading}
+                    onClick={() => void loadAiUsage(aiUsage.nextCursor ?? undefined)}
+                  >
+                    {aiUsageLoading ? "Loading…" : "Load more"}
+                  </button>
+                )}
+                <button
+                  className="secondary-btn"
+                  style={{ fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+                  disabled={aiUsageLoading}
+                  onClick={() => void loadAiUsage()}
+                >
+                  <RefreshCw size={13} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {tab === "ai-usage" && !canManageKeys && (
+        <section className="card" style={{ marginBottom: 0 }}>
+          <div className="muted small">Only workspace OWNER/ADMIN accounts can view AI usage.</div>
+        </section>
+      )}
+      {tab === "workspace" && (
         <section className="card" style={{ marginBottom: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
             <h2>
@@ -1063,7 +1108,7 @@ export function SettingsPage() {
             </div>
           </div>
         </section>
-      </div>
+      )}
     </div>
   );
 }

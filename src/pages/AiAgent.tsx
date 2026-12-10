@@ -4,13 +4,12 @@ import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PageLoader, ButtonSpinner } from "../components/Loader";
 import { Modal } from "../components/Modal";
+import { FacebookIcon, InstagramIcon, WhatsAppIcon } from "../components/BrandIcons";
 import {
   BookOpen,
   Brain,
-  Camera,
   KeyRound,
   MessageSquare,
-  MessagesSquare,
   Pencil,
   Play,
   Plus,
@@ -504,34 +503,33 @@ export function AiAgentPage() {
               The master switch above must be on. Pick which inboxes the AI is allowed to answer on its own —
               keyword rules and STOP opt-out still take precedence.
             </p>
-            <div className="span-2" style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
-              <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "0.45rem" }}>
-                <input
-                  type="checkbox"
-                  checked={draft.whatsappEnabled}
-                  disabled={!canEdit}
-                  onChange={(e) => update("whatsappEnabled", e.target.checked)}
-                />
-                <MessageSquare size={15} /> WhatsApp
-              </label>
-              <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "0.45rem" }}>
-                <input
-                  type="checkbox"
-                  checked={draft.instagramEnabled}
-                  disabled={!canEdit}
-                  onChange={(e) => update("instagramEnabled", e.target.checked)}
-                />
-                <Camera size={15} /> Instagram DMs
-              </label>
-              <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "0.45rem" }}>
-                <input
-                  type="checkbox"
-                  checked={draft.facebookEnabled}
-                  disabled={!canEdit}
-                  onChange={(e) => update("facebookEnabled", e.target.checked)}
-                />
-                <MessagesSquare size={15} /> Facebook Messenger
-              </label>
+            <div className="channel-toggle-grid">
+              {([
+                { key: "whatsappEnabled", label: "WhatsApp", sub: "Cloud API messages", theme: "whatsapp", icon: <WhatsAppIcon size={24} /> },
+                { key: "instagramEnabled", label: "Instagram", sub: "Direct messages", theme: "instagram", icon: <InstagramIcon size={24} /> },
+                { key: "facebookEnabled", label: "Facebook", sub: "Messenger DMs", theme: "facebook", icon: <FacebookIcon size={24} /> },
+              ] as const).map((channel) => {
+                const active = draft[channel.key];
+                return (
+                  <button
+                    key={channel.key}
+                    type="button"
+                    className={`channel-toggle channel-${channel.theme}${active ? " is-on" : ""}`}
+                    aria-pressed={active}
+                    disabled={!canEdit}
+                    onClick={() => update(channel.key, !active)}
+                  >
+                    <span className="channel-toggle-thumb">{channel.icon}</span>
+                    <span className="channel-toggle-text">
+                      <span className="channel-toggle-name">{channel.label}</span>
+                      <span className="channel-toggle-sub">{channel.sub}</span>
+                    </span>
+                    <span className="channel-toggle-switch" aria-hidden="true">
+                      <span />
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

@@ -21,7 +21,6 @@ import {
   Star,
   Images,
   ClipboardList,
-  MessageCircle,
   QrCode,
   ChevronsLeft,
   ChevronsRight,
@@ -48,10 +47,6 @@ const SECTIONS: Array<{ caption: string; links: NavLinkItem[] }> = [
     links: [
       { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { to: "/inbox", label: "Live Inbox", icon: MessageSquare },
-      { to: "/instagram", label: "Instagram Inbox", icon: MessageCircle },
-      { to: "/comments", label: "Instagram Comments", icon: MessageSquare },
-      { to: "/facebook", label: "Facebook Inbox", icon: MessageCircle },
-      { to: "/facebook/comments", label: "Facebook Comments", icon: MessageSquare },
     ],
   },
   {
@@ -90,10 +85,7 @@ const GOOGLE_GROUP_KEY = "unilead.googleBusinessOpen";
 
 function badgeFor(to: string, unread: UnreadCounts | null): number | null {
   if (!unread) return null;
-  if (to === "/inbox") return unread.total > 0 ? unread.total : null;
-  if (to === "/comments") return unread.instagramComments > 0 ? unread.instagramComments : null;
-  if (to === "/facebook/comments") return unread.facebookComments > 0 ? unread.facebookComments : null;
-  return null;
+  return to === "/inbox" && unread.total > 0 ? unread.total : null;
 }
 
 function Badge({ count, label }: { count: number; label: string }) {
@@ -219,7 +211,6 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
                   <li key={l.to}>
                     <NavLink
                       to={l.to}
-                      end={l.to === "/facebook"}
                       title={collapsed ? l.label : undefined}
                       className={({ isActive }) => `side-link${isActive ? " active" : ""}`}
                       onClick={() => onClose?.()}

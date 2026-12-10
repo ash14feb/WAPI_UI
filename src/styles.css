@@ -3390,3 +3390,130 @@ button:focus-visible, a:focus-visible {
     margin: 0.65rem 0 0.25rem;
   }
 }
+
+/* AI Agent channel toggles */
+.channel-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.9rem;
+}
+
+.channel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease, border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.channel-toggle:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 1;
+  border-color: var(--brand-secondary);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+}
+
+.channel-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.channel-toggle.is-on {
+  opacity: 1;
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.18);
+}
+
+.channel-whatsapp.is-on {
+  background: linear-gradient(135deg, #0f766e 0%, #128c7e 55%, #19b89a 100%);
+}
+
+.channel-instagram.is-on {
+  background: linear-gradient(135deg, #7c3aed 0%, #d62976 55%, #f59e0b 100%);
+}
+
+.channel-facebook.is-on {
+  background: linear-gradient(135deg, #1d4ed8 0%, #1877f2 60%, #38bdf8 100%);
+}
+
+.channel-toggle-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.channel-whatsapp .channel-toggle-thumb {
+  background: #e6f7f2;
+  color: #128c7e;
+}
+
+.channel-instagram .channel-toggle-thumb {
+  background: linear-gradient(135deg, #feda75 0%, #d62976 55%, #962fbf 100%);
+  color: #fff;
+}
+
+.channel-facebook .channel-toggle-thumb {
+  background: #e8f1fe;
+  color: #1877f2;
+}
+
+.channel-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.channel-toggle-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.channel-toggle-sub {
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+
+.channel-toggle-switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--border);
+  flex-shrink: 0;
+  transition: background 0.18s ease;
+}
+
+.channel-toggle-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: left 0.18s ease;
+}
+
+.channel-toggle.is-on .channel-toggle-switch {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.channel-toggle.is-on .channel-toggle-switch span {
+  left: 17px;
+}
