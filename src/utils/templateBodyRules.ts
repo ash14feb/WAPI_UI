@@ -36,6 +36,32 @@ export function validateBodyPlacement(text: string): string | null {
     return "Body contains non-breaking or irregular spaces. Use normal spaces around variables and text.";
   }
 
+  const badTokens = [
+    ...new Set(Array.from(text.matchAll(/\{\{[^{}]*\}\}/g), (m) => m[0]).filter((t) => !/^\{\{\d+\}\}$/.test(t))),
+  ];
+  if (badTokens.length > 0) {
+    return `Invalid variable syntax (${badTokens.slice(0, 3).join(", ")}). Use numbered variables like {{1}} — named variables ({{name}}) and spaces inside the braces are not allowed.`;
+  }
+
+  if (/[{}]/.test(text.replace(/\{\{[^{}]*\}\}/g, ""))) {
+    return "Body has a stray '{' or '}'. Write each variable exactly as {{1}}, {{2}}, … with double braces.";
+  }
+
+  const badNumber = Array.from(text.matchAll(/\{\{(\d+)\}\}/g), (m) => m[1]).find(
+    (n) => n === "0" || (n.length > 1 && n.startsWith("0")),
+  );
+  if (badNumber) {
+    return `Variable numbers must start at {{1}} and count up without leading zeros (found {{${badNumber}}}).`;
+  }
+
+  const tokens = Array.from(text.matchAll(/\{\{\d+\}\}/g));
+  for (let i = 1; i < tokens.length; i++) {
+    const between = text.slice((tokens[i - 1].index ?? 0) + tokens[i - 1][0].length, tokens[i].index ?? 0);
+    if (!/[\p{L}\p{N}]/u.test(between)) {
+      return `Variables ${tokens[i - 1][0]} and ${tokens[i][0]} are next to each other. Add a word between them — spaces or punctuation alone are not enough.`;
+    }
+  }
+
   if (/^\{\{\d+\}\}/.test(trimmed)) {
     return "Body cannot start with a variable. Add text before it, e.g. \"Hi {{1}}, ...\".";
   }

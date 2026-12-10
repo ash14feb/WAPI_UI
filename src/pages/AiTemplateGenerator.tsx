@@ -189,7 +189,13 @@ export function AiTemplateGeneratorPage() {
         issues.push({ field: "bodyText", message: "Variable numbers must be sequential from {{1}}." });
       }
     }
+    if (/[{}]/.test(draft.headerText)) {
+      issues.push({ field: "headerText", message: "Header text cannot contain variables or braces." });
+    }
     if (draft.headerText.length > 60) issues.push({ field: "headerText", message: "Header must be at most 60 characters." });
+    if (/[{}]/.test(draft.footerText)) {
+      issues.push({ field: "footerText", message: "Footer text cannot contain variables or braces." });
+    }
     if (draft.footerText.length > 60) issues.push({ field: "footerText", message: "Footer must be at most 60 characters." });
     if (draft.buttons.length > 3) issues.push({ field: "buttons", message: "At most 3 buttons are allowed." });
     draft.buttons.forEach((b, i) => {
