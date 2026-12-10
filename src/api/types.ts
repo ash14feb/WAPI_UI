@@ -156,6 +156,7 @@ export interface UnreadCounts {
 export interface WebsiteChannelSummary {
   id: string;
   name: string;
+  agentName: string | null;
   siteKey: string;
   allowedOrigins: string[];
   welcomeMessage: string | null;

@@ -26,6 +26,7 @@ import {
   Sparkles,
   Globe,
   Power,
+  Pencil,
 } from "lucide-react";
 
 type SettingsTab = "accounts" | "api-keys" | "api-logs" | "ai-usage" | "workspace" | "website";
@@ -69,6 +70,15 @@ function maskId(val: string | null): string {
 function widgetSnippet(siteKey: string): string {
   return `<script src="${API_URL.replace(/\/$/, "")}/api/widget.js" data-site-key="${siteKey}" async></script>`;
 }
+
+const CHANNEL_INPUT_STYLE = {
+  padding: "0.5rem 0.6rem",
+  borderRadius: "8px",
+  border: "1px solid var(--border)",
+  background: "var(--panel)",
+  color: "var(--text)",
+  fontSize: "0.85rem",
+} as const;
 
 declare global {
   interface Window {
@@ -196,11 +206,20 @@ export function SettingsPage() {
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [channelsError, setChannelsError] = useState<string | null>(null);
   const [channelName, setChannelName] = useState("");
+  const [channelAgentName, setChannelAgentName] = useState("");
   const [channelOrigins, setChannelOrigins] = useState("");
   const [channelWelcome, setChannelWelcome] = useState("");
   const [channelColor, setChannelColor] = useState("#19b89a");
   const [channelBusy, setChannelBusy] = useState(false);
   const [copiedSiteKey, setCopiedSiteKey] = useState<string | null>(null);
+  const [editChannel, setEditChannel] = useState<{
+    id: string;
+    name: string;
+    agentName: string;
+    origins: string;
+    welcome: string;
+    color: string;
+  } | null>(null);
   const canManageKeys = ["OWNER", "ADMIN"].includes((user?.role ?? "").toUpperCase());
   const docsUrl = API_URL ? `${API_URL.replace(/\/$/, "")}/api/public/docs` : "/api/public/docs";
 
@@ -299,18 +318,59 @@ export function SettingsPage() {
         method: "POST",
         body: JSON.stringify({
           name,
+          agentName: channelAgentName.trim() || null,
           allowedOrigins: origins,
           welcomeMessage: channelWelcome.trim() || null,
           primaryColor: channelColor,
         }),
       });
       setChannelName("");
+      setChannelAgentName("");
       setChannelOrigins("");
       setChannelWelcome("");
       setChannelColor("#19b89a");
       await loadChannels();
     } catch (err) {
       setChannelsError(err instanceof ApiError ? err.message : "Failed to create website channel");
+    } finally {
+      setChannelBusy(false);
+    }
+  }
+
+  function startEditChannel(channel: WebsiteChannelSummary) {
+    setEditChannel({
+      id: channel.id,
+      name: channel.name,
+      agentName: channel.agentName ?? "",
+      origins: channel.allowedOrigins.join("\n"),
+      welcome: channel.welcomeMessage ?? "",
+      color: channel.primaryColor,
+    });
+  }
+
+  async function saveEditChannel() {
+    if (!editChannel || channelBusy) return;
+    if (!editChannel.name.trim() || !editChannel.origins.trim()) {
+      setChannelsError("Channel name and at least one allowed origin are required.");
+      return;
+    }
+    setChannelBusy(true);
+    setChannelsError(null);
+    try {
+      await api(`/api/v1/website/channels/${editChannel.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: editChannel.name.trim(),
+          agentName: editChannel.agentName.trim() || null,
+          allowedOrigins: editChannel.origins,
+          welcomeMessage: editChannel.welcome.trim() || null,
+          primaryColor: editChannel.color,
+        }),
+      });
+      setEditChannel(null);
+      await loadChannels();
+    } catch (err) {
+      setChannelsError(err instanceof ApiError ? err.message : "Failed to update website channel");
     } finally {
       setChannelBusy(false);
     }
@@ -1254,6 +1314,25 @@ export function SettingsPage() {
                 </label>
                 <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                   <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                    Agent name
+                  </span>
+                  <input
+                    value={channelAgentName}
+                    onChange={(e) => setChannelAgentName(e.target.value.slice(0, 80))}
+                    placeholder="e.g. Alex from DimensionX"
+                    disabled={channelBusy}
+                    style={{
+                      padding: "0.5rem 0.6rem",
+                      borderRadius: "8px",
+                      border: "1px solid var(--border)",
+                      background: "var(--panel)",
+                      color: "var(--text)",
+                      fontSize: "0.85rem",
+                    }}
+                  />
+                </label>
+                <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                  <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
                     Allowed origins
                   </span>
                   <textarea
@@ -1338,99 +1417,208 @@ export function SettingsPage() {
             <div className="muted small">No website channels yet.</div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
-              {channels.map((channel) => (
-                <div
-                  key={channel.id}
-                  style={{
-                    background: "var(--bg)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "10px",
-                    padding: "1rem",
-                    opacity: channel.enabled ? 1 : 0.75,
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                        <span
-                          style={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: 999,
-                            background: channel.primaryColor,
-                            display: "inline-block",
-                          }}
-                        />
-                        <strong style={{ fontSize: "0.95rem" }}>{channel.name}</strong>
-                        <span className={`badge badge-${channel.enabled ? "approved" : "rejected"}`}>
-                          {channel.enabled ? "Active" : "Disabled"}
-                        </span>
+              {channels.map((channel) => {
+                const editing = editChannel?.id === channel.id;
+                return (
+                  <div
+                    key={channel.id}
+                    style={{
+                      background: "var(--bg)",
+                      border: editing ? "1px solid var(--brand-teal)" : "1px solid var(--border)",
+                      borderRadius: "10px",
+                      padding: "1rem",
+                      opacity: channel.enabled || editing ? 1 : 0.75,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                          <span
+                            style={{
+                              width: 10,
+                              height: 10,
+                              borderRadius: 999,
+                              background: channel.primaryColor,
+                              display: "inline-block",
+                            }}
+                          />
+                          <strong style={{ fontSize: "0.95rem" }}>{channel.name}</strong>
+                          <span className={`badge badge-${channel.enabled ? "approved" : "rejected"}`}>
+                            {channel.enabled ? "Active" : "Disabled"}
+                          </span>
+                        </div>
+                        <div className="muted tiny" style={{ marginTop: "0.25rem" }}>
+                          {channel.agentName ? `Agent: ${channel.agentName} · ` : ""}
+                          {channel.conversationCount} conversation(s) ·{" "}
+                          {channel.allowedOrigins.length} origin(s): {channel.allowedOrigins.join(", ")}
+                        </div>
                       </div>
-                      <div className="muted tiny" style={{ marginTop: "0.25rem" }}>
-                        {channel.conversationCount} conversation(s) ·{" "}
-                        {channel.allowedOrigins.length} origin(s): {channel.allowedOrigins.join(", ")}
-                      </div>
+                      {canManageKeys && !editing && (
+                        <div style={{ display: "flex", gap: "0.4rem" }}>
+                          <button
+                            className="secondary-btn"
+                            style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
+                            onClick={() => startEditChannel(channel)}
+                            disabled={channelBusy}
+                            title="Edit widget settings"
+                          >
+                            <Pencil size={13} />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            className="secondary-btn"
+                            style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
+                            onClick={() => void toggleWebsiteChannel(channel)}
+                            disabled={channelBusy}
+                            title={channel.enabled ? "Disable widget on this channel" : "Enable widget again"}
+                          >
+                            <Power size={13} />
+                            <span>{channel.enabled ? "Disable" : "Enable"}</span>
+                          </button>
+                          <button
+                            className="secondary-btn"
+                            style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
+                            onClick={() => void deleteWebsiteChannel(channel)}
+                            disabled={channelBusy}
+                          >
+                            <Trash2 size={13} />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    {canManageKeys && (
-                      <div style={{ display: "flex", gap: "0.4rem" }}>
+
+                    {editing && editChannel ? (
+                      <div style={{ marginTop: "0.85rem" }}>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
+                          <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                            <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                              Channel name
+                            </span>
+                            <input
+                              value={editChannel.name}
+                              onChange={(e) =>
+                                setEditChannel({ ...editChannel, name: e.target.value.slice(0, 80) })
+                              }
+                              disabled={channelBusy}
+                              style={CHANNEL_INPUT_STYLE}
+                            />
+                          </label>
+                          <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                            <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                              Agent name
+                            </span>
+                            <input
+                              value={editChannel.agentName}
+                              onChange={(e) =>
+                                setEditChannel({ ...editChannel, agentName: e.target.value.slice(0, 80) })
+                              }
+                              placeholder="Shown in the widget header"
+                              disabled={channelBusy}
+                              style={CHANNEL_INPUT_STYLE}
+                            />
+                          </label>
+                          <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                            <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                              Allowed origins
+                            </span>
+                            <textarea
+                              value={editChannel.origins}
+                              onChange={(e) => setEditChannel({ ...editChannel, origins: e.target.value })}
+                              rows={2}
+                              disabled={channelBusy}
+                              style={{ ...CHANNEL_INPUT_STYLE, fontFamily: "var(--font-mono)", fontSize: "0.8rem", resize: "vertical" }}
+                            />
+                          </label>
+                          <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                            <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                              Welcome message
+                            </span>
+                            <input
+                              value={editChannel.welcome}
+                              onChange={(e) =>
+                                setEditChannel({ ...editChannel, welcome: e.target.value.slice(0, 2000) })
+                              }
+                              placeholder="Hi! How can we help?"
+                              disabled={channelBusy}
+                              style={CHANNEL_INPUT_STYLE}
+                            />
+                          </label>
+                          <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                            <span className="muted tiny" style={{ textTransform: "uppercase", fontWeight: 700 }}>
+                              Widget color
+                            </span>
+                            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                              <input
+                                type="color"
+                                value={editChannel.color}
+                                onChange={(e) => setEditChannel({ ...editChannel, color: e.target.value })}
+                                disabled={channelBusy}
+                                style={{ width: "3rem", height: "2.25rem", border: "none", background: "transparent", cursor: "pointer" }}
+                              />
+                              <span className="mono" style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                                {editChannel.color}
+                              </span>
+                            </div>
+                          </label>
+                        </div>
+                        <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.8rem" }}>
+                          <button
+                            className="primary-btn"
+                            style={{ fontSize: "0.78rem", padding: "0.4rem 0.8rem", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+                            onClick={() => void saveEditChannel()}
+                            disabled={channelBusy || !editChannel.name.trim() || !editChannel.origins.trim()}
+                          >
+                            {channelBusy ? "Saving…" : "Save changes"}
+                          </button>
+                          <button
+                            className="secondary-btn"
+                            style={{ fontSize: "0.78rem", padding: "0.4rem 0.8rem" }}
+                            onClick={() => setEditChannel(null)}
+                            disabled={channelBusy}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                          flexWrap: "wrap",
+                          marginTop: "0.75rem",
+                          background: "var(--panel)",
+                          border: "1px solid var(--border-subtle)",
+                          borderRadius: "8px",
+                          padding: "0.6rem 0.7rem",
+                        }}
+                      >
+                        <code
+                          style={{
+                            fontFamily: "var(--font-mono)",
+                            fontSize: "0.74rem",
+                            wordBreak: "break-all",
+                            flex: "1 1 320px",
+                            color: "var(--text-muted)",
+                          }}
+                        >
+                          {widgetSnippet(channel.siteKey)}
+                        </code>
                         <button
                           className="secondary-btn"
                           style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
-                          onClick={() => void toggleWebsiteChannel(channel)}
-                          disabled={channelBusy}
-                          title={channel.enabled ? "Disable widget on this channel" : "Enable widget again"}
+                          onClick={() => void copyWidgetSnippet(channel.siteKey)}
                         >
-                          <Power size={13} />
-                          <span>{channel.enabled ? "Disable" : "Enable"}</span>
-                        </button>
-                        <button
-                          className="secondary-btn"
-                          style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
-                          onClick={() => void deleteWebsiteChannel(channel)}
-                          disabled={channelBusy}
-                        >
-                          <Trash2 size={13} />
-                          <span>Delete</span>
+                          <Copy size={13} />
+                          <span>{copiedSiteKey === channel.siteKey ? "Copied" : "Copy snippet"}</span>
                         </button>
                       </div>
                     )}
                   </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.5rem",
-                      flexWrap: "wrap",
-                      marginTop: "0.75rem",
-                      background: "var(--panel)",
-                      border: "1px solid var(--border-subtle)",
-                      borderRadius: "8px",
-                      padding: "0.6rem 0.7rem",
-                    }}
-                  >
-                    <code
-                      style={{
-                        fontFamily: "var(--font-mono)",
-                        fontSize: "0.74rem",
-                        wordBreak: "break-all",
-                        flex: "1 1 320px",
-                        color: "var(--text-muted)",
-                      }}
-                    >
-                      {widgetSnippet(channel.siteKey)}
-                    </code>
-                    <button
-                      className="secondary-btn"
-                      style={{ fontSize: "0.72rem", padding: "0.3rem 0.6rem" }}
-                      onClick={() => void copyWidgetSnippet(channel.siteKey)}
-                    >
-                      <Copy size={13} />
-                      <span>{copiedSiteKey === channel.siteKey ? "Copied" : "Copy snippet"}</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
