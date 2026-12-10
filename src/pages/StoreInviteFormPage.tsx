@@ -44,7 +44,7 @@ export function StoreInviteFormPage() {
     if (!slug || submitting) return;
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 8 || digits.length > 15) {
-      setError("Enter a valid phone number with country code, e.g. +92 300 1234567.");
+      setError("Enter a valid phone number, e.g. 98765 43210 or +92 300 1234567.");
       return;
     }
     if (!name.trim()) {
@@ -135,14 +135,16 @@ export function StoreInviteFormPage() {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+92 300 1234567"
+                    placeholder="98765 43210"
                     maxLength={24}
                     autoComplete="tel"
                     inputMode="tel"
                     required
                   />
                 </div>
-                <small className="muted tiny">Include your country code so we can reach you on WhatsApp.</small>
+                <small className="muted tiny">
+                  10-digit numbers get +91 automatically. For other countries, include the country code.
+                </small>
               </label>
               <button type="submit" className="primary-btn public-invite-submit" disabled={submitting}>
                 {submitting ? <ButtonSpinner /> : <CheckCircle2 size={16} />}

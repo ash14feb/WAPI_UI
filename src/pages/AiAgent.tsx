@@ -7,7 +7,10 @@ import { Modal } from "../components/Modal";
 import {
   BookOpen,
   Brain,
+  Camera,
   KeyRound,
+  MessageSquare,
+  MessagesSquare,
   Pencil,
   Play,
   Plus,
@@ -40,6 +43,9 @@ interface DiscountPolicy {
 interface AiSettings {
   id: string | null;
   enabled: boolean;
+  whatsappEnabled: boolean;
+  instagramEnabled: boolean;
+  facebookEnabled: boolean;
   providerBaseUrl: string;
   hasApiKey: boolean;
   apiKeyLast4: string | null;
@@ -131,6 +137,9 @@ const EMPTY_POLICY: DiscountPolicy = {
 
 interface Draft {
   enabled: boolean;
+  whatsappEnabled: boolean;
+  instagramEnabled: boolean;
+  facebookEnabled: boolean;
   providerBaseUrl: string;
   model: string;
   apiKey: string;
@@ -156,6 +165,9 @@ interface Draft {
 function toDraft(s: AiSettings): Draft {
   return {
     enabled: s.enabled,
+    whatsappEnabled: s.whatsappEnabled,
+    instagramEnabled: s.instagramEnabled,
+    facebookEnabled: s.facebookEnabled,
     providerBaseUrl: s.providerBaseUrl,
     model: s.model,
     apiKey: "",
@@ -287,6 +299,9 @@ export function AiAgentPage() {
     try {
       const body: Record<string, unknown> = {
         enabled: draft.enabled,
+        whatsappEnabled: draft.whatsappEnabled,
+        instagramEnabled: draft.instagramEnabled,
+        facebookEnabled: draft.facebookEnabled,
         providerBaseUrl: draft.providerBaseUrl.trim(),
         model: draft.model.trim(),
         temperature: draft.temperature,
@@ -480,6 +495,43 @@ export function AiAgentPage() {
                   <span className="tiny muted">Last test: {settings.lastTestStatus}</span>
                 )}
               </div>
+            </div>
+          </div>
+
+          <div className="card span-2">
+            <h2><MessageSquare size={18} /> Channels</h2>
+            <p className="muted tiny" style={{ margin: "0.25rem 0 0.75rem" }}>
+              The master switch above must be on. Pick which inboxes the AI is allowed to answer on its own —
+              keyword rules and STOP opt-out still take precedence.
+            </p>
+            <div className="span-2" style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+              <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "0.45rem" }}>
+                <input
+                  type="checkbox"
+                  checked={draft.whatsappEnabled}
+                  disabled={!canEdit}
+                  onChange={(e) => update("whatsappEnabled", e.target.checked)}
+                />
+                <MessageSquare size={15} /> WhatsApp
+              </label>
+              <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "0.45rem" }}>
+                <input
+                  type="checkbox"
+                  checked={draft.instagramEnabled}
+                  disabled={!canEdit}
+                  onChange={(e) => update("instagramEnabled", e.target.checked)}
+                />
+                <Camera size={15} /> Instagram DMs
+              </label>
+              <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "0.45rem" }}>
+                <input
+                  type="checkbox"
+                  checked={draft.facebookEnabled}
+                  disabled={!canEdit}
+                  onChange={(e) => update("facebookEnabled", e.target.checked)}
+                />
+                <MessagesSquare size={15} /> Facebook Messenger
+              </label>
             </div>
           </div>
 

@@ -93,6 +93,7 @@ export function AppShell() {
 
   const routeTitles: Record<string, string> = {
     "/dashboard": "Overview Dashboard",
+    "/metrics": "Delivery Metrics",
     "/inbox": "WhatsApp Live Inbox",
     "/templates": "Message Template Studio",
     "/campaigns": "Broadcast Campaigns",

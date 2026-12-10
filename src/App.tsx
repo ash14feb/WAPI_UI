@@ -4,6 +4,7 @@ import { AppShell } from "./components/AppShell";
 import { LoginPage } from "./pages/Login";
 import { RegisterPage } from "./pages/Register";
 import { DashboardPage } from "./pages/Dashboard";
+import { MetricsPage } from "./pages/MetricsPage";
 import { SettingsPage } from "./pages/Settings";
 import { TemplatesPage } from "./pages/Templates";
 import { CampaignsPage } from "./pages/Campaigns";
@@ -59,6 +60,7 @@ export function App() {
         <Route path="/facebook/:conversationId" element={<FacebookInboxPage />} />
         <Route path="/facebook/comments" element={<FacebookCommentsPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/metrics" element={<MetricsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
         <Route path="/campaigns" element={<CampaignsPage />} />

@@ -6,6 +6,7 @@ import type { Conversation, Message } from "../api/types";
 import { useRealtime } from "../realtime/useRealtime";
 import type { RealtimeEvent } from "../realtime/useRealtime";
 import { markSeen, timeAgo } from "./utils";
+import { refreshUnreadCounts } from "./useUnreadCounts";
 import {
   Send,
   Paperclip,
@@ -175,6 +176,12 @@ export function ConversationView() {
   const [uploading, setUploading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const markReadOnServer = useCallback((id: string) => {
+    void api(`/api/v1/conversations/${id}/read`, { method: "POST" })
+      .then(() => refreshUnreadCounts())
+      .catch(() => undefined);
+  }, []);
+
   const load = useCallback(async () => {
     if (!conversationId) return;
     try {
@@ -185,6 +192,7 @@ export function ConversationView() {
       setConversation(conv);
       setMessages(asArray(msgs));
       markSeen(conversationId);
+      markReadOnServer(conversationId);
       setError(null);
       api<AiConversationState>(`/api/v1/ai/conversations/${conversationId}/state`)
         .then(setAiState)
@@ -192,7 +200,7 @@ export function ConversationView() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load conversation");
     }
-  }, [conversationId]);
+  }, [conversationId, markReadOnServer]);
 
   useEffect(() => {
     setConversation(null);
@@ -233,12 +241,13 @@ export function ConversationView() {
       if (e.type !== "message.created" && e.type !== "message.updated") return;
       if (e.conversationId !== conversationId) return;
       mergeIncoming(e.message);
-      if (e.type === "message.created") {
+      if (e.type === "message.created" && e.message.direction === "INBOUND") {
         markSeen(e.conversationId);
+        markReadOnServer(e.conversationId);
         onChanged();
       }
     },
-    [conversationId, mergeIncoming, onChanged],
+    [conversationId, mergeIncoming, markReadOnServer, onChanged],
   );
   useRealtime(onRealtime);
 

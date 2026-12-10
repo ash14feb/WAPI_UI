@@ -22,6 +22,7 @@ import {
   QrCode,
   ChevronsLeft,
   ChevronsRight,
+  Gauge,
 } from "lucide-react";
 
 const SECTIONS = [
@@ -53,6 +54,7 @@ const SECTIONS = [
   {
     caption: "System",
     links: [
+      { to: "/metrics", label: "Metrics", icon: Gauge },
       { to: "/integrations", label: "Integrations", icon: Plug },
       { to: "/settings", label: "Settings", icon: Settings },
     ],

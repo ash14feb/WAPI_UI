@@ -5,12 +5,14 @@ import { api, ApiError } from "../api/client";
 import type { FacebookConversation, FacebookMessage } from "../api/types";
 import { ButtonSpinner, LoadingSpinner } from "../components/Loader";
 import { timeAgo } from "../inbox/utils";
+import { refreshUnreadCounts } from "../inbox/useUnreadCounts";
 import {
   ArrowLeft,
   MessageCircle,
   RefreshCw,
   Search,
   Send,
+  Sparkles,
   User,
 } from "lucide-react";
 
@@ -42,6 +44,8 @@ export function FacebookInboxPage({ embedded = false }: { embedded?: boolean }) 
   const [loading, setLoading] = useState(true);
   const [threadLoading, setThreadLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [aiState, setAiState] = useState<{ aiEnabled: boolean | null } | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -72,9 +76,9 @@ export function FacebookInboxPage({ embedded = false }: { embedded?: boolean }) 
 
   const markRead = useCallback((id: string) => {
     setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, unreadCount: 0 } : c)));
-    void api(`/api/v1/integrations/facebook/conversations/${id}/read`, { method: "POST" }).catch(
-      () => undefined,
-    );
+    void api(`/api/v1/integrations/facebook/conversations/${id}/read`, { method: "POST" })
+      .then(() => refreshUnreadCounts())
+      .catch(() => undefined);
   }, []);
 
   const loadThread = useCallback(
@@ -102,12 +106,46 @@ export function FacebookInboxPage({ embedded = false }: { embedded?: boolean }) 
     if (!conversationId) {
       setSelected(null);
       setMessages([]);
+      setAiState(null);
       return;
     }
     void loadThread(conversationId);
     const timer = setInterval(() => void loadThread(conversationId, true), POLL_MS);
     return () => clearInterval(timer);
   }, [conversationId, loadThread]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+    setAiState(null);
+    void api<{ aiEnabled: boolean | null }>(
+      `/api/v1/ai/facebook/conversations/${conversationId}/state`,
+    )
+      .then((state) => {
+        if (!cancelled) setAiState(state);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId]);
+
+  async function toggleAi() {
+    if (!conversationId || aiBusy || !aiState) return;
+    const resume = aiState.aiEnabled === false;
+    setAiBusy(true);
+    try {
+      const saved = await api<{ aiEnabled: boolean | null }>(
+        `/api/v1/ai/facebook/conversations/${conversationId}/state`,
+        { method: "PUT", body: JSON.stringify({ aiEnabled: resume }) },
+      );
+      setAiState({ aiEnabled: saved.aiEnabled ?? resume });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update AI for this chat");
+    } finally {
+      setAiBusy(false);
+    }
+  }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -318,10 +356,33 @@ export function FacebookInboxPage({ embedded = false }: { embedded?: boolean }) 
                   )}
                 </div>
               </div>
-              <button className="ghost-btn" onClick={() => conversationId && void loadThread(conversationId)} title="Refresh messages">
-                <RefreshCw size={15} />
-                <span>Refresh</span>
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
+                {aiState && (
+                  <button
+                    type="button"
+                    className="ghost-btn"
+                    onClick={() => void toggleAi()}
+                    disabled={aiBusy}
+                    title={
+                      aiState.aiEnabled === false
+                        ? "Resume AI replies in this chat"
+                        : "Pause AI replies in this chat"
+                    }
+                    style={
+                      aiState.aiEnabled === false
+                        ? { color: "var(--danger)" }
+                        : { color: "var(--brand-teal)" }
+                    }
+                  >
+                    <Sparkles size={15} />
+                    <span>{aiState.aiEnabled === false ? "AI paused" : "AI on"}</span>
+                  </button>
+                )}
+                <button className="ghost-btn" onClick={() => conversationId && void loadThread(conversationId)} title="Refresh messages">
+                  <RefreshCw size={15} />
+                  <span>Refresh</span>
+                </button>
+              </div>
             </header>
 
             {error && <div className="error" style={{ margin: "0.5rem 1rem" }}>{error}</div>}

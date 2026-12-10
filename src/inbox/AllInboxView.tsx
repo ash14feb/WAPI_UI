@@ -44,20 +44,20 @@ function PlatformBadge({ platform }: { platform: Row["platform"] }) {
   if (platform === "whatsapp") {
     return (
       <span className="platform-dot dot-whatsapp" title="WhatsApp">
-        <WhatsAppIcon size={11} />
+        <WhatsAppIcon size={13} />
       </span>
     );
   }
   if (platform === "instagram") {
     return (
       <span className="platform-dot dot-instagram" title="Instagram">
-        <InstagramIcon size={11} />
+        <InstagramIcon size={13} />
       </span>
     );
   }
   return (
     <span className="platform-dot dot-facebook" title="Facebook">
-      <FacebookIcon size={11} />
+      <FacebookIcon size={12} />
     </span>
   );
 }

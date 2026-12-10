@@ -1001,16 +1001,32 @@ h1, h2, h3 {
 .unread-badge {
   background: var(--brand-secondary);
   color: var(--text-inverse);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
+
+.platform-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 9999px;
+  color: #fff;
+  border: 2px solid var(--bg-card);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+}
+
+.platform-dot.dot-whatsapp { background: #25d366; }
+.platform-dot.dot-instagram { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); }
+.platform-dot.dot-facebook { background: #1877f2; }
 
 /* Conversation Detail / Chat Pane */
 .detail {
@@ -2485,39 +2501,39 @@ button:focus-visible, a:focus-visible {
 }
 
 .platform-unread {
-  min-width: 20px;
-  padding: 0.1rem 0.4rem;
+  min-width: 27px;
+  padding: 0.2rem 0.55rem;
   border-radius: 9999px;
   background: #ef4444;
   color: #fff;
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.3;
   text-align: center;
   box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
 }
 
 .side-badge {
   margin-left: auto;
-  min-width: 20px;
-  padding: 0.1rem 0.4rem;
+  min-width: 25px;
+  padding: 0.18rem 0.5rem;
   border-radius: 9999px;
   background: #ef4444;
   color: #fff;
-  font-size: 0.66rem;
+  font-size: 0.78rem;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.3;
   text-align: center;
 }
 
 .app-shell.sidebar-collapsed .side-badge {
   position: absolute;
-  top: 3px;
-  right: 4px;
+  top: 0;
+  right: -3px;
   margin: 0;
-  min-width: 16px;
-  padding: 0.05rem 0.3rem;
-  font-size: 0.6rem;
+  min-width: 19px;
+  padding: 0.12rem 0.32rem;
+  font-size: 0.68rem;
 }
 
 .platform-metrics {
