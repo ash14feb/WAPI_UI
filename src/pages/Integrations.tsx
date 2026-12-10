@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { GoogleBusinessLocation, GoogleBusinessStatus, InstagramStatus } from "../api/types";
+import type { FacebookStatus, GoogleBusinessLocation, GoogleBusinessStatus, InstagramStatus } from "../api/types";
 import { ButtonSpinner } from "../components/Loader";
 
 const card: React.CSSProperties = { border: "1px solid var(--border)", borderRadius: "var(--radius-card)", padding: 20, marginTop: 16, background: "var(--bg-card)", boxShadow: "0 1px 2px rgba(0,0,0,0.04)" };
@@ -16,6 +16,8 @@ export function IntegrationsPage() {
   const googleResult = params.get("google");
   const instagramResult = params.get("instagram");
   const instagramAccounts = params.get("accounts");
+  const facebookResult = params.get("facebook");
+  const facebookPages = params.get("pages");
   const reason = params.get("reason");
   const [status, setStatus] = useState<{ connected: boolean; shop: string | null; configured: boolean } | null>(null);
   const [shop, setShop] = useState("");
@@ -35,14 +37,14 @@ export function IntegrationsPage() {
   }
   useEffect(() => { void load(); }, []);
   useEffect(() => {
-    if (shopifyResult || googleResult || instagramResult) {
+    if (shopifyResult || googleResult || instagramResult || facebookResult) {
       const t = setTimeout(() => {
-        ["shopify", "shop", "google", "instagram", "accounts", "reason"].forEach((k) => params.delete(k));
+        ["shopify", "shop", "google", "instagram", "accounts", "facebook", "pages", "reason"].forEach((k) => params.delete(k));
         setParams(params, { replace: true });
       }, 8000);
       return () => clearTimeout(t);
     }
-  }, [shopifyResult, googleResult, instagramResult]);
+  }, [shopifyResult, googleResult, instagramResult, facebookResult]);
 
   async function connect(e: React.FormEvent) {
     e.preventDefault();
@@ -99,6 +101,17 @@ export function IntegrationsPage() {
           ❌ Instagram connection failed{reason ? ` — ${reason}` : ""}. Please try Connect again.
         </div>
       )}
+      {facebookResult === "connected" && (
+        <div style={{ background: "var(--success-bg)", border: "1px solid var(--success-border)", color: "var(--success)", borderRadius: 10, padding: "12px 16px", marginTop: 12 }}>
+          ✅ Facebook connected — {facebookPages ?? "your"} Page{facebookPages === "1" ? "" : "s"} ready.
+          DMs now land in the <Link to="/facebook">Facebook Inbox</Link>.
+        </div>
+      )}
+      {facebookResult === "error" && (
+        <div style={{ background: "var(--danger-bg)", border: "1px solid var(--danger-border)", color: "var(--danger)", borderRadius: 10, padding: "12px 16px", marginTop: 12 }}>
+          ❌ Facebook connection failed{reason ? ` — ${reason}` : ""}. Please try Connect again.
+        </div>
+      )}
       <section style={card}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>🛍️ Shopify</h2>
@@ -152,6 +165,9 @@ export function IntegrationsPage() {
       </section>
       <section style={card}>
         <InstagramCard />
+      </section>
+      <section style={card}>
+        <FacebookCard />
       </section>
     </div>
   );
@@ -381,6 +397,121 @@ function InstagramCard() {
       ) : (
         <button style={btn} onClick={() => void connect()} disabled={!!busy || !status?.configured}>
           {busy === "connect" && <ButtonSpinner />}{busy === "connect" ? "Redirecting…" : "Connect Instagram"}
+        </button>
+      )}
+      {msg && <p>{msg}</p>}
+    </>
+  );
+}
+
+function FacebookCard() {
+  const [status, setStatus] = useState<FacebookStatus | null>(null);
+  const [busy, setBusy] = useState<"connect" | "disconnect" | "resubscribe" | null>(null);
+  const [msg, setMsg] = useState("");
+
+  async function load() {
+    try {
+      setStatus(await api<FacebookStatus>("/api/v1/integrations/facebook/status"));
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Could not reach API — please log in again");
+    }
+  }
+  useEffect(() => { void load(); }, []);
+
+  async function connect() {
+    setBusy("connect"); setMsg("");
+    try {
+      const data = await api<{ loginUrl: string }>("/api/v1/integrations/facebook/connect", { method: "POST" });
+      window.location.href = data.loginUrl;
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Connect failed");
+      setBusy(null);
+    }
+  }
+
+  async function disconnect() {
+    setBusy("disconnect");
+    try { await api("/api/v1/integrations/facebook/disconnect", { method: "DELETE" }); } catch { /* ignore */ }
+    setBusy(null);
+    void load();
+  }
+
+  async function resubscribe() {
+    setBusy("resubscribe"); setMsg("");
+    try {
+      const r = await api<{ pages: number; subscribed: number }>("/api/v1/integrations/facebook/resubscribe", { method: "POST" });
+      setMsg(
+        r.subscribed === r.pages
+          ? `Webhooks re-subscribed for all ${r.pages} Page${r.pages === 1 ? "" : "s"} — DMs and comments are enabled ✓`
+          : `Subscribed ${r.subscribed} of ${r.pages} Page${r.pages === 1 ? "" : "s"} — messaging-only fallback used where comments permission is missing.`,
+      );
+      await load();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Resubscribe failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const connected = !!status?.connected;
+  const pages = status?.pages ?? [];
+
+  return (
+    <>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <h2 style={{ margin: 0 }}>📘 Facebook Pages</h2>
+        {status && <span style={pill(connected)}>● {connected ? "Connected" : "Not connected"}</span>}
+      </div>
+      <p style={{ color: "var(--text-muted)" }}>
+        Connect with Meta&apos;s Messenger use case. Clients sign in with their business portfolio and share
+        Pages. Messenger DMs land in the Facebook Inbox and Page post comments land in Facebook Comments.
+      </p>
+      {status && !status.configured && (
+        <p style={{ color: "var(--warning)" }}>
+          Backend missing META_APP_ID / META_APP_SECRET / FACEBOOK_CONFIG_ID — set them in the API .env first.
+        </p>
+      )}
+      {connected ? (
+        <div>
+          <p style={{ margin: "0 0 8px" }}>
+            {pages.length} Page{pages.length === 1 ? "" : "s"} connected
+            {status?.tokenExpiresAt ? ` · token expires ${new Date(status.tokenExpiresAt).toLocaleDateString()}` : ""}
+          </p>
+          {pages.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
+              {pages.map((p) => (
+                <span
+                  key={p.pageId}
+                  style={{ fontSize: 12, padding: "3px 10px", borderRadius: 999, background: "var(--bg-subtle)", color: "var(--text)", border: "1px solid var(--border)" }}
+                  title={p.subscribed ? "Page webhooks subscribed" : "Webhook subscription pending — reconnect"}
+                >
+                  {p.name ?? p.pageId}
+                  {p.subscribed === false ? " ⚠" : ""}
+                </span>
+              ))}
+            </div>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Link to="/facebook" style={{ ...btnGhost, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+              Open Facebook Inbox →
+            </Link>
+            <Link to="/facebook/comments" style={{ ...btnGhost, textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+              Comments →
+            </Link>
+            <button style={btnGhost} onClick={() => void resubscribe()} disabled={!!busy} title="Re-apply Page webhook subscriptions (DMs + feed)">
+              {busy === "resubscribe" && <ButtonSpinner />}{busy === "resubscribe" ? "Subscribing…" : "Resubscribe"}
+            </button>
+            <button style={btnGhost} onClick={() => void connect()} disabled={!!busy}>
+              {busy === "connect" && <ButtonSpinner />}{busy === "connect" ? "Redirecting…" : "Reconnect"}
+            </button>
+            <button style={btnGhost} onClick={() => void disconnect()} disabled={!!busy}>
+              {busy === "disconnect" && <ButtonSpinner />}{busy === "disconnect" ? "Working…" : "Disconnect"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button style={btn} onClick={() => void connect()} disabled={!!busy || !status?.configured}>
+          {busy === "connect" && <ButtonSpinner />}{busy === "connect" ? "Redirecting…" : "Connect Facebook Pages"}
         </button>
       )}
       {msg && <p>{msg}</p>}

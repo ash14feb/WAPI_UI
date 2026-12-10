@@ -19,6 +19,8 @@ import { InboxPage } from "./inbox/InboxPage";
 import { ConversationView } from "./inbox/ConversationView";
 import { InstagramInboxPage } from "./pages/InstagramInbox";
 import { InstagramCommentsPage } from "./pages/InstagramComments";
+import { FacebookInboxPage } from "./pages/FacebookInbox";
+import { FacebookCommentsPage } from "./pages/FacebookComments";
 import { LegalRedirect } from "./pages/Legal";
 
 export function App() {
@@ -50,6 +52,9 @@ export function App() {
         <Route path="/instagram" element={<InstagramInboxPage />} />
         <Route path="/instagram/:conversationId" element={<InstagramInboxPage />} />
         <Route path="/comments" element={<InstagramCommentsPage />} />
+        <Route path="/facebook" element={<FacebookInboxPage />} />
+        <Route path="/facebook/:conversationId" element={<FacebookInboxPage />} />
+        <Route path="/facebook/comments" element={<FacebookCommentsPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/templates" element={<TemplatesPage />} />

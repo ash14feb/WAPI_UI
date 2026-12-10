@@ -226,6 +226,80 @@ export interface InstagramComment {
   media: InstagramMedia | null;
 }
 
+export interface FacebookPage {
+  pageId: string;
+  name: string | null;
+  category: string | null;
+  pictureUrl: string | null;
+  status?: string;
+  subscribed?: boolean;
+}
+
+export interface FacebookStatus {
+  configured: boolean;
+  connected: boolean;
+  tokenExpiresAt: string | null;
+  pages: FacebookPage[];
+}
+
+export interface FacebookConversation {
+  id: string;
+  psid: string;
+  name: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  profilePicUrl: string | null;
+  lastMessageText: string | null;
+  lastMessageAt: string | null;
+  unreadCount: number;
+  status: string;
+  page: {
+    pageId: string;
+    name: string | null;
+    pictureUrl: string | null;
+  };
+}
+
+export interface FacebookMessage {
+  id: string;
+  conversationId: string;
+  fbMessageId: string | null;
+  direction: "INBOUND" | "OUTBOUND";
+  messageType: string;
+  textContent: string | null;
+  status: string;
+  messageTimestamp: string | null;
+  createdAt: string;
+}
+
+export interface FacebookPost {
+  id: string;
+  message: string | null;
+  permalinkUrl: string | null;
+  fullPicture: string | null;
+  postType: string | null;
+  fetchedAt: string;
+}
+
+export interface FacebookComment {
+  id: string;
+  fbCommentId: string;
+  postId: string | null;
+  parentId: string | null;
+  fromId: string | null;
+  fromName: string | null;
+  text: string | null;
+  status: string;
+  commentedAt: string | null;
+  createdAt: string;
+  page: {
+    pageId: string;
+    name: string | null;
+    pictureUrl: string | null;
+  };
+  post: FacebookPost | null;
+}
+
 export interface GoogleBusinessStatus {
   configured: boolean;
   connected: boolean;

@@ -30,6 +30,8 @@ const SECTIONS = [
       { to: "/inbox", label: "Live Inbox", icon: MessageSquare },
       { to: "/instagram", label: "Instagram Inbox", icon: MessageCircle },
       { to: "/comments", label: "Instagram Comments", icon: MessageSquare },
+      { to: "/facebook", label: "Facebook Inbox", icon: MessageCircle },
+      { to: "/facebook/comments", label: "Facebook Comments", icon: MessageSquare },
     ],
   },
   {
@@ -119,6 +121,7 @@ export function Sidebar({ mobileOpen = false, onClose, collapsed = false, onTogg
                   <li key={l.to}>
                     <NavLink
                       to={l.to}
+                      end={l.to === "/facebook"}
                       title={collapsed ? l.label : undefined}
                       className={({ isActive }) => `side-link${isActive ? " active" : ""}`}
                       onClick={() => onClose?.()}
