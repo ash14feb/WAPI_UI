@@ -1,8 +1,11 @@
 import { useId, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import {
+  AlertCircle,
   AlertTriangle,
   BarChart3,
+  CircleCheck,
+  CircleDashed,
   CircleHelp,
   Info,
   LayoutDashboard,
@@ -10,8 +13,9 @@ import {
   MessageSquareText,
   Send,
   Star,
+  XCircle,
 } from "lucide-react";
-import type { GoogleHealthStatus, GoogleWarning } from "../api/googleTypes";
+import type { GoogleHealthCheck, GoogleHealthStatus, GoogleWarning } from "../api/googleTypes";
 import type { GoogleBusinessLocation } from "../api/types";
 
 export const GOOGLE_TABS = [
@@ -106,6 +110,46 @@ const STATUS_META: Record<GoogleHealthStatus, { label: string; className: string
   FAIL: { label: "Missing", className: "is-bad" },
   UNKNOWN: { label: "No data", className: "is-unknown" },
 };
+
+const CHECKLIST_META = {
+  PASS: { label: "Complete", Icon: CircleCheck, className: "is-good" },
+  WARN: { label: "Needs attention", Icon: AlertCircle, className: "is-warn" },
+  FAIL: { label: "Needs attention", Icon: XCircle, className: "is-bad" },
+  UNKNOWN: { label: "Not tracked", Icon: CircleDashed, className: "is-unknown" },
+} as const;
+
+/** Google-style completion checklist: one row per profile item with a tick or warning. */
+export function HealthChecklist({ checks }: { checks: GoogleHealthCheck[] }) {
+  return (
+    <ul className="health-checklist">
+      {checks.map((check) => {
+        const meta = CHECKLIST_META[check.status];
+        const Icon = meta.Icon;
+        const body = (
+          <>
+            <Icon size={18} className={`health-checklist-icon ${meta.className}`} aria-hidden />
+            <span className="health-checklist-text">
+              <strong>{check.label}</strong>
+              <span>{check.detail}</span>
+            </span>
+            <span className={`health-checklist-status ${meta.className}`}>{meta.label}</span>
+          </>
+        );
+        return (
+          <li key={check.id}>
+            {check.action && check.status !== "PASS" ? (
+              <Link to={check.action.page} className="health-checklist-item">
+                {body}
+              </Link>
+            ) : (
+              <span className="health-checklist-item">{body}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function HealthDot({ status }: { status: GoogleHealthStatus }) {
   const meta = STATUS_META[status];

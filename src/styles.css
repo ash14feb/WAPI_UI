@@ -4376,46 +4376,86 @@ button:focus-visible, a:focus-visible {
   margin-top: 0.2rem;
 }
 
-.health-checks {
+.health-checklist-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.health-checklist {
   list-style: none;
   margin: 0;
-  padding: 1rem 0 0;
-  border-top: 1px solid var(--border);
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.15rem;
 }
 
-.health-checks li {
+.health-checklist-item {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  font-size: 0.84rem;
+  gap: 0.7rem;
+  padding: 0.55rem 0.4rem;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.86rem;
 }
 
-.health-checks li > div {
+a.health-checklist-item:hover {
+  background: var(--bg-subtle);
+}
+
+.health-checklist-icon {
+  flex-shrink: 0;
+}
+
+.health-checklist-icon.is-good,
+.health-checklist-status.is-good {
+  color: var(--success);
+}
+
+.health-checklist-icon.is-warn,
+.health-checklist-status.is-warn {
+  color: var(--warning);
+}
+
+.health-checklist-icon.is-bad,
+.health-checklist-status.is-bad {
+  color: var(--danger);
+}
+
+.health-checklist-icon.is-unknown,
+.health-checklist-status.is-unknown {
+  color: var(--text-muted);
+}
+
+.health-checklist-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
   flex: 1;
 }
 
-.health-checks li span {
-  color: var(--text-muted);
-  font-size: 0.75rem;
+.health-checklist-text strong {
+  font-weight: 600;
 }
 
-.health-checks li a {
+.health-checklist-text > span {
+  color: var(--text-muted);
   font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--brand-teal);
-  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.health-checks .health-all-good {
-  color: var(--success);
-  font-weight: 600;
+.health-checklist-status {
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .health-dot {

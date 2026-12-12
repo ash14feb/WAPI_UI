@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
   BarChart3,
-  CheckCircle2,
   ExternalLink,
   Images,
   RefreshCw,
@@ -22,7 +21,7 @@ import { useSelectedLocation } from "../google/useSelectedLocation";
 import {
   DeltaBadge,
   GoogleNav,
-  HealthDot,
+  HealthChecklist,
   HealthRing,
   LocationSelect,
   RangeTabs,
@@ -177,27 +176,14 @@ export function GoogleBusinessOverviewPage() {
                   </Link>
                 </div>
               </div>
-              <ul className="health-checks">
-                {data.health.checks
-                  .filter((check) => check.status !== "PASS")
-                  .slice(0, 4)
-                  .map((check) => (
-                    <li key={check.id}>
-                      <HealthDot status={check.status} />
-                      <div>
-                        <strong>{check.label}</strong>
-                        <span>{check.detail}</span>
-                      </div>
-                      {check.action && <Link to={check.action.page}>{check.action.label}</Link>}
-                    </li>
-                  ))}
-                {data.health.checks.every((check) => check.status === "PASS") && (
-                  <li className="health-all-good">
-                    <CheckCircle2 size={16} color="var(--success)" />
-                    All profile checks are passing
-                  </li>
-                )}
-              </ul>
+              <div className="health-checklist-head">
+                <span className="eyebrow">Profile checklist</span>
+                <span className="muted small">
+                  {data.health.checks.filter((check) => check.status === "PASS").length} of{" "}
+                  {data.health.checks.length} complete
+                </span>
+              </div>
+              <HealthChecklist checks={data.health.checks} />
             </section>
 
             <section className="card engagement-card">
