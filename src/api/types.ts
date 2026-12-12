@@ -52,7 +52,7 @@ export interface Contact {
   tags?: string | null;
   source?: string | null;
   sourceTemplateName?: string | null;
-  group?: ContactGroup | null;
+  groups?: ContactGroup[];
   labels?: ContactLabel[];
   createdAt?: string;
 }

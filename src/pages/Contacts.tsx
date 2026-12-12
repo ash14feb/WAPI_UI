@@ -29,7 +29,7 @@ interface Draft {
   phone: string;
   name: string;
   email: string;
-  group: string;
+  groups: string;
   labels: string;
 }
 
@@ -56,7 +56,7 @@ interface ImportResult {
 
 type RangePreset = "all" | "today" | "yesterday" | "month" | "lastMonth" | "custom";
 
-const EMPTY: Draft = { phone: "", name: "", email: "", group: "", labels: "" };
+const EMPTY: Draft = { phone: "", name: "", email: "", groups: "", labels: "" };
 
 const SOURCE_LABEL: Record<string, string> = {
   MANUAL: "Manual",
@@ -277,6 +277,25 @@ export function ContactsPage() {
 
   const phoneValid = /^\+?[1-9]\d{6,14}$/.test(draft.phone.trim());
   const emailValid = !draft.email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim());
+  const selectedGroupNames = new Set(
+    draft.groups
+      .split(",")
+      .map((name) => name.trim().toLowerCase())
+      .filter(Boolean),
+  );
+
+  function toggleDraftGroup(name: string) {
+    const current = draft.groups
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const lower = name.toLowerCase();
+    const next = current.some((part) => part.toLowerCase() === lower)
+      ? current.filter((part) => part.toLowerCase() !== lower)
+      : [...current, name];
+    setDraft({ ...draft, groups: next.join(", ") });
+    setFormError(null);
+  }
 
   // Check if phone number already exists in contacts
   const phoneClean = draft.phone.trim().replace(/\D/g, "");
@@ -299,16 +318,17 @@ export function ContactsPage() {
     setFormError(null);
     setNotice(null);
     try {
-      const labelList = draft.labels
-        .split(",")
-        .map((label) => label.trim())
-        .filter(Boolean);
+      const splitList = (raw: string) =>
+        raw
+          .split(",")
+          .map((part) => part.trim())
+          .filter(Boolean);
       const body = JSON.stringify({
         phone: draft.phone.trim(),
         name: draft.name.trim() || undefined,
         email: draft.email.trim() || undefined,
-        group: draft.group.trim(),
-        labels: labelList,
+        groups: splitList(draft.groups),
+        labels: splitList(draft.labels),
       });
       if (editing) {
         await api(`/api/v1/contacts/${editing.id}`, { method: "PUT", body });
@@ -337,7 +357,7 @@ export function ContactsPage() {
       phone: c.phone,
       name: c.name ?? "",
       email: c.email ?? "",
-      group: c.group?.name ?? "",
+      groups: (c.groups ?? []).map((group) => group.name).join(", "),
       labels: (c.labels ?? []).map((label) => label.name).join(", "),
     });
     setShowForm(true);
@@ -403,7 +423,7 @@ export function ContactsPage() {
   }
 
   async function onDeleteGroup(group: GroupRow) {
-    if (!window.confirm(`Delete group "${group.name}"? Contacts stay in the audience and become ungrouped.`)) {
+    if (!window.confirm(`Delete group "${group.name}"? Contacts stay in the audience and remain in their other groups.`)) {
       return;
     }
     setGroupError(null);
@@ -673,7 +693,7 @@ export function ContactsPage() {
                   <th>Customer Profile</th>
                   <th>WhatsApp Number</th>
                   <th>Email Address</th>
-                  <th>Group</th>
+                  <th>Groups</th>
                   <th>Labels</th>
                   <th>Source</th>
                   <th>Added</th>
@@ -734,19 +754,24 @@ export function ContactsPage() {
                         )}
                       </td>
                       <td>
-                        {c.group ? (
-                          <span
-                            className="badge"
-                            style={{
-                              fontSize: "0.6875rem",
-                              background: c.group.kind === "STORE_QR" ? "var(--info-bg)" : "var(--accent-light)",
-                              color: c.group.kind === "STORE_QR" ? "var(--info)" : "var(--brand-teal)",
-                              border: "1px solid var(--border)",
-                            }}
-                          >
-                            <FolderPlus size={11} />
-                            <span>{c.group.name}</span>
-                          </span>
+                        {c.groups && c.groups.length > 0 ? (
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}>
+                            {c.groups.map((group) => (
+                              <span
+                                key={group.id}
+                                className="badge"
+                                style={{
+                                  fontSize: "0.6875rem",
+                                  background: group.kind === "STORE_QR" ? "var(--info-bg)" : "var(--accent-light)",
+                                  color: group.kind === "STORE_QR" ? "var(--info)" : "var(--brand-teal)",
+                                  border: "1px solid var(--border)",
+                                }}
+                              >
+                                <FolderPlus size={11} />
+                                <span>{group.name}</span>
+                              </span>
+                            ))}
+                          </div>
                         ) : (
                           <span className="muted small">—</span>
                         )}
@@ -937,12 +962,15 @@ export function ContactsPage() {
               </label>
 
               <label>
-                Group (Optional)
+                Groups (Optional, comma separated)
                 <input
-                  value={draft.group}
-                  onChange={(e) => setDraft({ ...draft, group: e.target.value })}
-                  placeholder="e.g. VIP customers"
-                  maxLength={80}
+                  value={draft.groups}
+                  onChange={(e) => {
+                    setDraft({ ...draft, groups: e.target.value });
+                    setFormError(null);
+                  }}
+                  placeholder="e.g. VIP customers, repeat buyer"
+                  maxLength={400}
                   disabled={busy}
                   list="contact-group-options"
                 />
@@ -951,7 +979,41 @@ export function ContactsPage() {
                     <option key={group.id} value={group.name} />
                   ))}
                 </datalist>
-                <span className="muted tiny">Typing a new name creates the group automatically.</span>
+                {groups.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.4rem" }}>
+                    {groups.map((group) => {
+                      const selected = selectedGroupNames.has(group.name.toLowerCase());
+                      return (
+                        <button
+                          key={group.id}
+                          type="button"
+                          onClick={() => toggleDraftGroup(group.name)}
+                          disabled={busy}
+                          title={selected ? `Remove ${group.name}` : `Add ${group.name}`}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "0.25rem",
+                            padding: "0.22rem 0.5rem",
+                            borderRadius: "999px",
+                            border: `1px solid ${selected ? "var(--brand-teal)" : "var(--border)"}`,
+                            background: selected ? "var(--accent-light)" : "transparent",
+                            color: selected ? "var(--brand-teal)" : "var(--text-muted)",
+                            fontSize: "0.72rem",
+                            fontWeight: 600,
+                            cursor: busy ? "default" : "pointer",
+                          }}
+                        >
+                          {selected ? <X size={11} /> : <Plus size={11} />}
+                          <span>{group.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <span className="muted tiny">
+                  Click a group to toggle it. A contact can belong to several groups; typing a new name creates it.
+                </span>
               </label>
 
               <label>
@@ -1000,8 +1062,8 @@ export function ContactsPage() {
           onClose={() => !groupBusy && setShowGroups(false)}
         >
           <p className="muted small" style={{ marginTop: 0 }}>
-            Groups are used to organise the broadcast audience. Store QR is created automatically when customers
-            register through an invite QR code.
+            Groups organise the broadcast audience and a contact can belong to several. Store QR is created
+            automatically when customers register through an invite QR code.
           </p>
 
           {groupError && (
@@ -1083,7 +1145,7 @@ export function ContactsPage() {
           onClose={() => !importing && setShowImport(false)}
         >
           <p className="muted small" style={{ marginTop: 0 }}>
-            Download the template, fill in Phone, Name, Email, Group and Labels, then upload the .xlsx file.
+            Download the template, fill in Phone, Name, Email, Groups and Labels, then upload the .xlsx file.
             Existing phone numbers are updated; new ones are added and tagged as “Excel import”.
           </p>
 
