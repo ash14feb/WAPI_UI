@@ -558,3 +558,85 @@ export interface AiTemplateGenerationResult {
   draft: AiTemplateDraft;
   issues: AiTemplateDraftIssue[];
 }
+
+export type SocialPlatform = "INSTAGRAM" | "FACEBOOK";
+export type SocialMediaKind = "IMAGE" | "VIDEO";
+
+export interface SocialTargets {
+  instagram: {
+    configured: boolean;
+    connected: boolean;
+    accounts: Array<{
+      igUserId: string;
+      username: string | null;
+      name: string | null;
+      profilePicUrl: string | null;
+    }>;
+  };
+  facebook: {
+    configured: boolean;
+    connected: boolean;
+    pages: Array<{
+      pageId: string;
+      name: string | null;
+      pictureUrl: string | null;
+    }>;
+  };
+}
+
+export interface SocialMediaAuth {
+  token: string;
+  expire: number;
+  signature: string;
+  publicKey: string;
+  urlEndpoint: string;
+  folder: string;
+  imageMaxBytes: number;
+  videoMaxBytes: number;
+}
+
+export interface SocialMediaAsset {
+  url: string;
+  fileId?: string;
+  kind: SocialMediaKind;
+  mimeType?: string;
+  size?: number;
+  thumbnailUrl?: string;
+}
+
+export interface SocialPublishResult {
+  platform: SocialPlatform;
+  targetId: string;
+  targetName: string | null;
+  status: "PUBLISHED" | "FAILED";
+  externalId?: string;
+  permalinkUrl?: string;
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+export interface SocialPublishResponse {
+  batchId: string;
+  results: SocialPublishResult[];
+}
+
+export interface SocialPostRecord {
+  id: string;
+  platform: SocialPlatform;
+  targetId: string;
+  targetName: string | null;
+  caption: string | null;
+  linkUrl: string | null;
+  mediaKind: SocialMediaKind | null;
+  mediaUrl: string | null;
+  mediaThumbUrl: string | null;
+  mediaFileId: string | null;
+  status: string;
+  externalId: string | null;
+  permalinkUrl: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

@@ -103,6 +103,7 @@ export function AppShell() {
     "/facebook/comments": "Facebook Comments",
     "/ai": "AI Agent",
     "/campaigns": "Broadcast Campaigns",
+    "/social": "Social Media Studio",
     "/contacts": "Audience Directory",
     "/bots": "Chatbot Auto-Replies",
     "/flows": "Flow Builder Studio",

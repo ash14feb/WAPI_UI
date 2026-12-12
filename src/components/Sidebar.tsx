@@ -10,6 +10,7 @@ import {
   MessageSquare,
   FileText,
   SendHorizontal,
+  Share2,
   Users,
   Bot,
   Sparkles,
@@ -63,6 +64,7 @@ const SECTIONS: Array<{ caption: string; links: NavLinkItem[] }> = [
         children: [{ to: "/ai-template", label: "AI Templates", icon: Sparkles }],
       },
       { to: "/campaigns", label: "Campaigns", icon: SendHorizontal },
+      { to: "/social", label: "Social Media", icon: Share2 },
       { to: "/contacts", label: "Contacts", icon: Users },
       {
         to: "/google-business",

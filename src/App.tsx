@@ -8,6 +8,7 @@ import { MetricsPage } from "./pages/MetricsPage";
 import { SettingsPage } from "./pages/Settings";
 import { TemplatesPage } from "./pages/Templates";
 import { CampaignsPage } from "./pages/Campaigns";
+import { SocialMediaPage } from "./pages/SocialMedia";
 import { CampaignDetailPage } from "./pages/CampaignDetail";
 import { ContactsPage } from "./pages/Contacts";
 import { BotsPage } from "./pages/Bots";
@@ -69,6 +70,7 @@ export function App() {
         <Route path="/ai-template" element={<AiTemplateGeneratorPage />} />
         <Route path="/campaigns" element={<CampaignsPage />} />
         <Route path="/campaigns/:campaignId" element={<CampaignDetailPage />} />
+        <Route path="/social" element={<SocialMediaPage />} />
         <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/bots" element={<BotsPage />} />
         <Route path="/ai" element={<AiAgentPage />} />
