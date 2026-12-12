@@ -456,6 +456,7 @@ export interface FacebookComment {
 export interface GoogleBusinessStatus {
   configured: boolean;
   connected: boolean;
+  reauthRequired?: boolean;
   googleEmail: string | null;
   scopes: string[];
   locationCount: number;

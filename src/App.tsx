@@ -15,6 +15,11 @@ import { BotsPage } from "./pages/Bots";
 import { IntegrationsPage } from "./pages/Integrations";
 import { GoogleReviewsPage } from "./pages/GoogleReviews";
 import { GooglePhotosPage } from "./pages/GooglePhotos";
+import { GoogleBusinessOverviewPage } from "./pages/GoogleBusinessOverview";
+import { GooglePerformancePage } from "./pages/GooglePerformance";
+import { GoogleProfilePage } from "./pages/GoogleProfile";
+import { GooglePostsPage } from "./pages/GooglePosts";
+import { GoogleQuestionsPage } from "./pages/GoogleQuestions";
 import { FlowsPage } from "./pages/Flows";
 import { AiAgentPage } from "./pages/AiAgent";
 import { InboxPage } from "./inbox/InboxPage";
@@ -75,6 +80,11 @@ export function App() {
         <Route path="/bots" element={<BotsPage />} />
         <Route path="/ai" element={<AiAgentPage />} />
         <Route path="/integrations" element={<IntegrationsPage />} />
+        <Route path="/google-business" element={<GoogleBusinessOverviewPage />} />
+        <Route path="/google-business/performance" element={<GooglePerformancePage />} />
+        <Route path="/google-business/profile" element={<GoogleProfilePage />} />
+        <Route path="/google-business/posts" element={<GooglePostsPage />} />
+        <Route path="/google-business/questions" element={<GoogleQuestionsPage />} />
         <Route path="/reviews" element={<GoogleReviewsPage />} />
         <Route path="/photos" element={<GooglePhotosPage />} />
         <Route path="/flows" element={<FlowsPage />} />

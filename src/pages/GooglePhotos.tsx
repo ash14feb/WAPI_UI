@@ -5,6 +5,7 @@ import { ImageIcon, Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { GoogleBusinessLocation, GoogleMediaItem } from "../api/types";
 import { ButtonSpinner, PageLoader } from "../components/Loader";
+import { GoogleNav } from "../google/ui";
 
 const CATEGORIES = [
   "COVER", "PROFILE", "LOGO", "EXTERIOR", "INTERIOR", "PRODUCT", "AT_WORK",
@@ -143,6 +144,8 @@ export function GooglePhotosPage() {
       <p style={{ color: "var(--text-muted)", marginTop: 0 }}>
         View and manage photos on your connected Google Business Profile locations.
       </p>
+
+      <GoogleNav />
 
       {notConnected && (
         <div style={banner("danger")}>

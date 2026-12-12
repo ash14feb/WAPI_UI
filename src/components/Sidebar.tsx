@@ -71,7 +71,12 @@ const SECTIONS: Array<{ caption: string; links: NavLinkItem[] }> = [
         label: "Google Business",
         icon: Star,
         groupKey: "google",
+        linkParent: true,
         children: [
+          { to: "/google-business/performance", label: "Performance", icon: Gauge },
+          { to: "/google-business/profile", label: "Profile", icon: Images },
+          { to: "/google-business/posts", label: "Posts", icon: SendHorizontal },
+          { to: "/google-business/questions", label: "Q&A", icon: MessageSquare },
           { to: "/reviews", label: "Reviews", icon: Star },
           { to: "/photos", label: "Photos", icon: Images },
         ],
