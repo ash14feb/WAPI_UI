@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError, asArray, uploadFile } from "../api/client";
 import { explainApiError } from "../api/errors";
 import { useAccounts } from "../accounts/AccountContext";
-import type { Campaign, Contact, MessageTemplate } from "../api/types";
+import type { Campaign, Contact, ContactGroup, ContactLabel, MessageTemplate } from "../api/types";
 import { countVars, extractBodyText, extractButtons, extractHeader, renderPreview } from "../inbox/templatePreview";
 import { PageLoader, ButtonSpinner } from "../components/Loader";
 import { Modal } from "../components/Modal";
@@ -29,6 +29,10 @@ export function CampaignsPage() {
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [contactSearch, setContactSearch] = useState("");
+  const [audienceGroup, setAudienceGroup] = useState("");
+  const [audienceLabel, setAudienceLabel] = useState("");
+  const [groups, setGroups] = useState<ContactGroup[]>([]);
+  const [labels, setLabels] = useState<ContactLabel[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,12 +69,33 @@ export function CampaignsPage() {
   }, [load]);
 
   useEffect(() => {
+    void (async () => {
+      try {
+        const [g, l] = await Promise.all([
+          api<ContactGroup[] | { items: ContactGroup[] }>("/api/v1/contacts/groups"),
+          api<ContactLabel[] | { items: ContactLabel[] }>("/api/v1/contacts/labels"),
+        ]);
+        setGroups(asArray(g));
+        setLabels(asArray(l));
+      } catch {
+        // Group/label targeting is optional; plain search still works.
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
     const t = setTimeout(async () => {
+      const params = new URLSearchParams();
+      if (contactSearch.trim()) params.set("search", contactSearch.trim());
+      if (audienceGroup) params.set("groupId", audienceGroup);
+      if (audienceLabel) params.set("label", audienceLabel);
+      params.set("take", "500");
+      const query = params.toString();
       try {
         setContacts(
           asArray(
             await api<Contact[] | { items: Contact[] }>(
-              `/api/v1/contacts${contactSearch.trim() ? `?search=${encodeURIComponent(contactSearch.trim())}` : ""}`,
+              `/api/v1/contacts${query ? `?${query}` : ""}`,
             ),
           ),
         );
@@ -79,7 +104,7 @@ export function CampaignsPage() {
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [contactSearch]);
+  }, [contactSearch, audienceGroup, audienceLabel]);
 
   const chosenTemplate = templates.find((t) => t.id === templateId);
   const header = chosenTemplate ? extractHeader(chosenTemplate.componentsJson) : null;
@@ -541,6 +566,53 @@ export function CampaignsPage() {
                   </div>
                 </div>
 
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <select
+                    value={audienceGroup}
+                    onChange={(e) => setAudienceGroup(e.target.value)}
+                    aria-label="Target group"
+                    style={{
+                      flex: "1 1 160px",
+                      padding: "0.45rem 0.6rem",
+                      fontSize: "0.8125rem",
+                      background: "var(--bg)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "8px",
+                      height: "38px",
+                    }}
+                  >
+                    <option value="">All groups</option>
+                    <option value="none">Ungrouped</option>
+                    {groups.map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.name}
+                        {typeof group.contactCount === "number" ? ` (${group.contactCount})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={audienceLabel}
+                    onChange={(e) => setAudienceLabel(e.target.value)}
+                    aria-label="Target label"
+                    style={{
+                      flex: "1 1 160px",
+                      padding: "0.45rem 0.6rem",
+                      fontSize: "0.8125rem",
+                      background: "var(--bg)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "8px",
+                      height: "38px",
+                    }}
+                  >
+                    <option value="">All labels</option>
+                    {labels.map((label) => (
+                      <option key={label.id} value={label.name}>
+                        {label.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 {/* Filter Audience Contacts Search Bar with Centered Icon */}
                 <div style={{ position: "relative", width: "100%", display: "flex", alignItems: "center" }}>
                   <Search
@@ -634,7 +706,9 @@ export function CampaignsPage() {
                   })}
                   {contacts.length === 0 && (
                     <div className="muted small" style={{ width: "100%", textAlign: "center", padding: "1.25rem 0.5rem" }}>
-                      {contactSearch.trim() ? "No contacts match your filter." : "No contacts available."}
+                      {contactSearch.trim() || audienceGroup || audienceLabel
+                        ? "No contacts match the selected audience filters."
+                        : "No contacts available."}
                     </div>
                   )}
                 </div>

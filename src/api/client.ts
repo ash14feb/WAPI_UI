@@ -36,6 +36,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Exposed for non-JSON requests (xlsx downloads/uploads) that need a retry. */
+export function refreshSession(): Promise<boolean> {
+  return refreshAccessToken();
+}
+
 async function refreshAccessToken(): Promise<boolean> {
   const refreshToken = getRefreshToken();
   if (!refreshToken) return false;

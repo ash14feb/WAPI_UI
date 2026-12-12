@@ -30,6 +30,19 @@ export interface AuthResponse {
   tenant: Tenant;
 }
 
+export interface ContactLabel {
+  id: string;
+  name: string;
+  color?: string;
+}
+
+export interface ContactGroup {
+  id: string;
+  name: string;
+  kind?: string;
+  contactCount?: number;
+}
+
 export interface Contact {
   id: string;
   phone: string;
@@ -37,6 +50,10 @@ export interface Contact {
   profileName: string | null;
   email?: string | null;
   tags?: string | null;
+  source?: string | null;
+  sourceTemplateName?: string | null;
+  group?: ContactGroup | null;
+  labels?: ContactLabel[];
   createdAt?: string;
 }
 
