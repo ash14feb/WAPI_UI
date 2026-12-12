@@ -1,5 +1,6 @@
 import { api, ApiError } from "./client";
 import type {
+  SocialAiDraft,
   SocialMediaAsset,
   SocialMediaAuth,
   SocialMediaKind,
@@ -35,6 +36,13 @@ export function createSocialPost(input: CreateSocialPostInput): Promise<SocialPu
 
 export function listSocialPosts(limit = 50): Promise<{ items: SocialPostRecord[] }> {
   return api<{ items: SocialPostRecord[] }>(`/api/v1/social/posts?limit=${limit}`);
+}
+
+export function generateSocialPostDraft(prompt: string): Promise<SocialAiDraft> {
+  return api<SocialAiDraft>("/api/v1/ai/social-post", {
+    method: "POST",
+    body: JSON.stringify({ prompt }),
+  });
 }
 
 function imagekitErrorMessage(json: unknown, fallback: string): string {

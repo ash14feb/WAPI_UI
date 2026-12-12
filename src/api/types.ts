@@ -604,6 +604,15 @@ export interface SocialMediaAsset {
   thumbnailUrl?: string;
 }
 
+export interface SocialAiDraft {
+  caption: string;
+  hashtags: string[];
+  imageUrl: string;
+  imagePrompt: string;
+  imageReady: boolean;
+  model: string;
+}
+
 export interface SocialPublishResult {
   platform: SocialPlatform;
   targetId: string;

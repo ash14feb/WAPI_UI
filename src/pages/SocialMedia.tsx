@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   RefreshCw,
   SendHorizontal,
+  Sparkles,
   UploadCloud,
   Video,
   X,
@@ -14,6 +15,7 @@ import {
 import { api } from "../api/client";
 import {
   createSocialPost,
+  generateSocialPostDraft,
   getSocialMediaAuth,
   getSocialTargets,
   listSocialPosts,
@@ -77,6 +79,9 @@ export function SocialMediaPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [publishing, setPublishing] = useState(false);
   const [results, setResults] = useState<SocialPublishResponse | null>(null);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState("");
 
   const instagramResult = params.get("instagram");
   const facebookResult = params.get("facebook");
@@ -159,6 +164,37 @@ export function SocialMediaPage() {
       setError(err instanceof Error ? err.message : "Media upload failed");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function generateDraft() {
+    const prompt = aiPrompt.trim();
+    if (!prompt || aiBusy) {
+      if (!prompt) setError("Describe the post you want to create.");
+      return;
+    }
+    setAiBusy(true);
+    setError("");
+    setAiNote("");
+    try {
+      const draft = await generateSocialPostDraft(prompt);
+      setCaption(draft.caption.slice(0, CAPTION_LIMIT));
+      setMedia({
+        url: draft.imageUrl,
+        kind: "IMAGE",
+        mimeType: "image/jpeg",
+        thumbnailUrl: draft.imageUrl,
+      });
+      setResults(null);
+      setAiNote(
+        `AI draft ready with ${draft.hashtags.length} hashtag${draft.hashtags.length === 1 ? "" : "s"}${
+          draft.imageReady ? "" : " — the image is still rendering"
+        }. Review, pick channels, then publish.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AI generation failed");
+    } finally {
+      setAiBusy(false);
     }
   }
 
@@ -287,108 +323,130 @@ export function SocialMediaPage() {
       )}
 
       <div className="social-connection-grid">
-        <section className="card">
-          <div className="social-connection-head">
-            <span className="social-connection-icon"><InstagramIcon size={22} /></span>
-            <div>
+        <section className="card social-connect-card">
+          <span className="social-brand-badge instagram">
+            <InstagramIcon size={19} />
+          </span>
+          <div className="social-connect-main">
+            <div className="social-connect-title">
               <h2>Instagram</h2>
               <span className={`integration-status ${instagram?.connected ? "on" : "off"}`}>
-                ● {instagram?.connected ? "Connected" : "Not connected"}
+                {instagram?.connected ? "Connected" : "Not connected"}
               </span>
             </div>
-          </div>
-          {instagram && !instagram.configured && (
-            <p className="integration-warning">
-              Backend missing META_APP_ID / META_APP_SECRET / INSTAGRAM_CONFIG_ID.
+            <p
+              className="social-connect-detail"
+              title={
+                instagram?.connected
+                  ? instagram.accounts
+                      .map((account) =>
+                        account.username ? `@${account.username}` : account.name ?? account.igUserId,
+                      )
+                      .join(", ")
+                  : undefined
+              }
+            >
+              {instagram && !instagram.configured
+                ? "Server configuration missing"
+                : instagram?.connected
+                  ? instagram.accounts.length
+                    ? instagram.accounts
+                        .map((account) =>
+                          account.username ? `@${account.username}` : account.name ?? account.igUserId,
+                        )
+                        .join(", ")
+                    : "No accounts found"
+                  : "Images and Reels"}
             </p>
-          )}
-          {instagram?.connected ? (
-            <>
-              <p className="muted small" style={{ margin: "0 0 0.5rem" }}>
-                {instagram.accounts.length} account{instagram.accounts.length === 1 ? "" : "s"} available
-              </p>
-              <div className="integration-chips">
-                {instagram.accounts.map((account) => (
-                  <span key={account.igUserId} className="integration-chip">
-                    {account.username ? `@${account.username}` : account.name ?? account.igUserId}
-                  </span>
-                ))}
-              </div>
-              <div className="integration-actions-row">
-                <button className="secondary-btn" onClick={() => void connectPlatform("instagram")} disabled={!!connectionBusy}>
-                  {connectionBusy === "instagram" && <ButtonSpinner size={13} />}
-                  {connectionBusy === "instagram" ? "Redirecting…" : "Reconnect"}
+          </div>
+          <div className="social-connect-actions">
+            {instagram?.connected ? (
+              <>
+                <button
+                  className="social-mini-btn"
+                  onClick={() => void connectPlatform("instagram")}
+                  disabled={!!connectionBusy}
+                  title="Reconnect to refresh permissions"
+                >
+                  {connectionBusy === "instagram" ? <ButtonSpinner size={12} /> : "Reconnect"}
                 </button>
-                <button className="secondary-btn" onClick={() => void disconnectPlatform("instagram")} disabled={!!connectionBusy}>
+                <button
+                  className="social-mini-btn ghost"
+                  onClick={() => void disconnectPlatform("instagram")}
+                  disabled={!!connectionBusy}
+                >
                   Disconnect
                 </button>
-              </div>
-              <p className="muted tiny" style={{ margin: 0 }}>
-                Reconnect once after adding <code>instagram_content_publish</code> to the login configuration.
-              </p>
-            </>
-          ) : (
-            <button
-              className="primary-btn"
-              onClick={() => void connectPlatform("instagram")}
-              disabled={!!connectionBusy || !instagram?.configured}
-            >
-              {connectionBusy === "instagram" && <ButtonSpinner size={13} />}
-              {connectionBusy === "instagram" ? "Redirecting…" : "Connect Instagram"}
-            </button>
-          )}
+              </>
+            ) : (
+              <button
+                className="social-mini-btn"
+                onClick={() => void connectPlatform("instagram")}
+                disabled={!!connectionBusy || !instagram?.configured}
+              >
+                {connectionBusy === "instagram" ? <ButtonSpinner size={12} /> : "Connect"}
+              </button>
+            )}
+          </div>
         </section>
 
-        <section className="card">
-          <div className="social-connection-head">
-            <span className="social-connection-icon"><FacebookIcon size={22} /></span>
-            <div>
-              <h2>Facebook Pages</h2>
+        <section className="card social-connect-card">
+          <span className="social-brand-badge facebook">
+            <FacebookIcon size={19} />
+          </span>
+          <div className="social-connect-main">
+            <div className="social-connect-title">
+              <h2>Facebook</h2>
               <span className={`integration-status ${facebook?.connected ? "on" : "off"}`}>
-                ● {facebook?.connected ? "Connected" : "Not connected"}
+                {facebook?.connected ? "Connected" : "Not connected"}
               </span>
             </div>
-          </div>
-          {facebook && !facebook.configured && (
-            <p className="integration-warning">
-              Backend missing META_APP_ID / META_APP_SECRET / FACEBOOK_CONFIG_ID.
+            <p
+              className="social-connect-detail"
+              title={
+                facebook?.connected
+                  ? facebook.pages.map((page) => page.name ?? page.pageId).join(", ")
+                  : undefined
+              }
+            >
+              {facebook && !facebook.configured
+                ? "Server configuration missing"
+                : facebook?.connected
+                  ? facebook.pages.length
+                    ? facebook.pages.map((page) => page.name ?? page.pageId).join(", ")
+                    : "No Pages found"
+                  : "Pages and posts"}
             </p>
-          )}
-          {facebook?.connected ? (
-            <>
-              <p className="muted small" style={{ margin: "0 0 0.5rem" }}>
-                {facebook.pages.length} Page{facebook.pages.length === 1 ? "" : "s"} available
-              </p>
-              <div className="integration-chips">
-                {facebook.pages.map((page) => (
-                  <span key={page.pageId} className="integration-chip">
-                    {page.name ?? page.pageId}
-                  </span>
-                ))}
-              </div>
-              <div className="integration-actions-row">
-                <button className="secondary-btn" onClick={() => void connectPlatform("facebook")} disabled={!!connectionBusy}>
-                  {connectionBusy === "facebook" && <ButtonSpinner size={13} />}
-                  {connectionBusy === "facebook" ? "Redirecting…" : "Reconnect"}
+          </div>
+          <div className="social-connect-actions">
+            {facebook?.connected ? (
+              <>
+                <button
+                  className="social-mini-btn"
+                  onClick={() => void connectPlatform("facebook")}
+                  disabled={!!connectionBusy}
+                  title="Reconnect to refresh permissions"
+                >
+                  {connectionBusy === "facebook" ? <ButtonSpinner size={12} /> : "Reconnect"}
                 </button>
-                <button className="secondary-btn" onClick={() => void disconnectPlatform("facebook")} disabled={!!connectionBusy}>
+                <button
+                  className="social-mini-btn ghost"
+                  onClick={() => void disconnectPlatform("facebook")}
+                  disabled={!!connectionBusy}
+                >
                   Disconnect
                 </button>
-              </div>
-              <p className="muted tiny" style={{ margin: 0 }}>
-                Reconnect once after adding <code>pages_manage_posts</code> to the login configuration.
-              </p>
-            </>
-          ) : (
-            <button
-              className="primary-btn"
-              onClick={() => void connectPlatform("facebook")}
-              disabled={!!connectionBusy || !facebook?.configured}
-            >
-              {connectionBusy === "facebook" && <ButtonSpinner size={13} />}
-              {connectionBusy === "facebook" ? "Redirecting…" : "Connect Facebook Pages"}
-            </button>
-          )}
+              </>
+            ) : (
+              <button
+                className="social-mini-btn"
+                onClick={() => void connectPlatform("facebook")}
+                disabled={!!connectionBusy || !facebook?.configured}
+              >
+                {connectionBusy === "facebook" ? <ButtonSpinner size={12} /> : "Connect"}
+              </button>
+            )}
+          </div>
         </section>
       </div>
 
@@ -411,6 +469,42 @@ export function SocialMediaPage() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="social-ai-panel">
+          <div className="social-ai-head">
+            <span className="social-ai-icon"><Sparkles size={16} /></span>
+            <div>
+              <strong>AI post generator</strong>
+              <span className="muted tiny">
+                Uses your AI agent's business info, knowledge and approved offers.
+              </span>
+            </div>
+          </div>
+          <div className="social-ai-row">
+            <textarea
+              rows={2}
+              maxLength={1000}
+              value={aiPrompt}
+              onChange={(event) => setAiPrompt(event.target.value)}
+              placeholder='e.g. "Create a Christmas post for our 10% holiday offer"'
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void generateDraft();
+                }
+              }}
+            />
+            <button
+              className="primary-btn"
+              onClick={() => void generateDraft()}
+              disabled={aiBusy || uploading}
+            >
+              {aiBusy ? <ButtonSpinner size={14} /> : <Sparkles size={15} />}
+              {aiBusy ? "Generating…" : "Generate"}
+            </button>
+          </div>
+          {aiNote && <span className="muted tiny social-ai-note">{aiNote}</span>}
         </div>
 
         {!hasAnyTarget && (
