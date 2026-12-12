@@ -75,11 +75,13 @@ export function SocialMediaPage() {
   const [caption, setCaption] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [media, setMedia] = useState<SocialMediaAsset | null>(null);
+  const [mediaSource, setMediaSource] = useState<"AI" | "UPLOAD" | null>(null);
   const [uploading, setUploading] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [publishing, setPublishing] = useState(false);
   const [results, setResults] = useState<SocialPublishResponse | null>(null);
   const [aiPrompt, setAiPrompt] = useState("");
+  const [aiGenerateImage, setAiGenerateImage] = useState(true);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState("");
 
@@ -159,6 +161,7 @@ export function SocialMediaPage() {
       const auth = await getSocialMediaAuth();
       const asset = await uploadSocialMedia(file, auth, kind);
       setMedia(asset);
+      setMediaSource("UPLOAD");
       setResults(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Media upload failed");
@@ -177,19 +180,27 @@ export function SocialMediaPage() {
     setError("");
     setAiNote("");
     try {
-      const draft = await generateSocialPostDraft(prompt);
+      const draft = await generateSocialPostDraft(prompt, aiGenerateImage);
       setCaption(draft.caption.slice(0, CAPTION_LIMIT));
-      setMedia({
-        url: draft.imageUrl,
-        kind: "IMAGE",
-        mimeType: "image/jpeg",
-        thumbnailUrl: draft.imageUrl,
-      });
+      if (draft.imageUrl) {
+        setMedia({
+          url: draft.imageUrl,
+          kind: "IMAGE",
+          mimeType: "image/jpeg",
+          thumbnailUrl: draft.imageUrl,
+        });
+        setMediaSource("AI");
+      } else if (mediaSource === "AI") {
+        // Don't leave a stale AI image attached to a text-only draft.
+        setMedia(null);
+        setMediaSource(null);
+      }
       setResults(null);
+      const hashtagText = `${draft.hashtags.length} hashtag${draft.hashtags.length === 1 ? "" : "s"}`;
       setAiNote(
-        `AI draft ready with ${draft.hashtags.length} hashtag${draft.hashtags.length === 1 ? "" : "s"}${
-          draft.imageReady ? "" : " — the image is still rendering"
-        }. Review, pick channels, then publish.`,
+        draft.imageUrl
+          ? `AI draft ready with a generated image and ${hashtagText} appended to the caption. Review, pick channels, then publish.`
+          : `Text-only AI draft ready with ${hashtagText} appended to the caption. Upload an image below if you want one.`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "AI generation failed");
@@ -205,6 +216,7 @@ export function SocialMediaPage() {
 
   function removeMedia() {
     setMedia(null);
+    setMediaSource(null);
     setSelected((prev) => new Set([...prev].filter((key) => key.startsWith("FACEBOOK:"))));
   }
 
@@ -261,6 +273,7 @@ export function SocialMediaPage() {
       setCaption("");
       setLinkUrl("");
       setMedia(null);
+      setMediaSource(null);
       setSelected(new Set());
       const postData = await listSocialPosts(50);
       setPosts(postData.items);
@@ -504,6 +517,23 @@ export function SocialMediaPage() {
               {aiBusy ? "Generating…" : "Generate"}
             </button>
           </div>
+          <label className="social-ai-toggle">
+            <input
+              type="checkbox"
+              checked={aiGenerateImage}
+              onChange={(event) => setAiGenerateImage(event.target.checked)}
+              disabled={aiBusy}
+            />
+            <span>
+              Generate image with AI
+              <span className="muted tiny"> · {aiGenerateImage ? "OpenAI gpt-image-2.6-sunburst" : "text-only post"}</span>
+            </span>
+          </label>
+          {!aiGenerateImage && (
+            <span className="muted tiny social-ai-note">
+              Text-only post — upload an image manually below if you want one.
+            </span>
+          )}
           {aiNote && <span className="muted tiny social-ai-note">{aiNote}</span>}
         </div>
 

@@ -607,8 +607,8 @@ export interface SocialMediaAsset {
 export interface SocialAiDraft {
   caption: string;
   hashtags: string[];
-  imageUrl: string;
-  imagePrompt: string;
+  imageUrl: string | null;
+  imagePrompt: string | null;
   imageReady: boolean;
   model: string;
 }

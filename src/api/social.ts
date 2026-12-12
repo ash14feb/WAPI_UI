@@ -38,10 +38,13 @@ export function listSocialPosts(limit = 50): Promise<{ items: SocialPostRecord[]
   return api<{ items: SocialPostRecord[] }>(`/api/v1/social/posts?limit=${limit}`);
 }
 
-export function generateSocialPostDraft(prompt: string): Promise<SocialAiDraft> {
+export function generateSocialPostDraft(
+  prompt: string,
+  generateImage: boolean,
+): Promise<SocialAiDraft> {
   return api<SocialAiDraft>("/api/v1/ai/social-post", {
     method: "POST",
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify({ prompt, generateImage }),
   });
 }
 
