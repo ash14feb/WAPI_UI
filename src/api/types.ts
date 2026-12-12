@@ -561,6 +561,7 @@ export interface AiTemplateGenerationResult {
 
 export type SocialPlatform = "INSTAGRAM" | "FACEBOOK";
 export type SocialMediaKind = "IMAGE" | "VIDEO";
+export type SocialMediaSource = "AI" | "UPLOAD" | "GALLERY";
 
 export interface SocialTargets {
   instagram: {
@@ -610,7 +611,36 @@ export interface SocialAiDraft {
   imageUrl: string | null;
   imagePrompt: string | null;
   imageReady: boolean;
+  logoUsed?: boolean;
   model: string;
+}
+
+export interface SocialGalleryItem {
+  url: string;
+  thumbnailUrl: string;
+  fileId: string;
+  name: string;
+  mimeType: string;
+  size: number | null;
+  createdAt: string | null;
+  source: "AI" | "UPLOAD";
+}
+
+export interface SocialGalleryPage {
+  items: SocialGalleryItem[];
+  hasMore: boolean;
+  nextSkip: number | null;
+}
+
+export interface SocialBrandLogo {
+  url: string;
+  fileId: string | null;
+  name: string;
+  createdAt: string | null;
+}
+
+export interface SocialBranding {
+  logo: SocialBrandLogo | null;
 }
 
 export interface SocialPublishResult {

@@ -5,9 +5,11 @@ import {
   Check,
   ExternalLink,
   Image as ImageIcon,
+  ImagePlus,
   RefreshCw,
   SendHorizontal,
   Sparkles,
+  Upload,
   UploadCloud,
   Video,
   X,
@@ -16,20 +18,27 @@ import { api } from "../api/client";
 import {
   createSocialPost,
   generateSocialPostDraft,
+  getSocialBranding,
   getSocialMediaAuth,
   getSocialTargets,
+  listSocialGallery,
   listSocialPosts,
+  uploadBrandLogo,
   uploadSocialMedia,
 } from "../api/social";
 import type {
+  SocialBrandLogo,
+  SocialGalleryItem,
   SocialMediaAsset,
   SocialMediaKind,
+  SocialMediaSource,
   SocialPlatform,
   SocialPostRecord,
   SocialPublishResponse,
   SocialTargets,
 } from "../api/types";
 import { ButtonSpinner, PageLoader } from "../components/Loader";
+import { Modal } from "../components/Modal";
 import { FacebookIcon, InstagramIcon } from "../components/BrandIcons";
 
 type IntegrationPlatform = "instagram" | "facebook";
@@ -75,13 +84,23 @@ export function SocialMediaPage() {
   const [caption, setCaption] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [media, setMedia] = useState<SocialMediaAsset | null>(null);
-  const [mediaSource, setMediaSource] = useState<"AI" | "UPLOAD" | null>(null);
+  const [mediaSource, setMediaSource] = useState<SocialMediaSource | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryItems, setGalleryItems] = useState<SocialGalleryItem[]>([]);
+  const [gallerySkip, setGallerySkip] = useState(0);
+  const [galleryHasMore, setGalleryHasMore] = useState(false);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryError, setGalleryError] = useState("");
+  const [branding, setBranding] = useState<SocialBrandLogo | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [publishing, setPublishing] = useState(false);
   const [results, setResults] = useState<SocialPublishResponse | null>(null);
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiGenerateImage, setAiGenerateImage] = useState(false);
+  const [aiIncludeLogo, setAiIncludeLogo] = useState(false);
+  const [aiLogoUsed, setAiLogoUsed] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiStage, setAiStage] = useState("");
   const [aiElapsed, setAiElapsed] = useState(0);
@@ -94,9 +113,14 @@ export function SocialMediaPage() {
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
     try {
-      const [targetData, postData] = await Promise.all([getSocialTargets(), listSocialPosts(50)]);
+      const [targetData, postData, brandingData] = await Promise.all([
+        getSocialTargets(),
+        listSocialPosts(50),
+        getSocialBranding().catch(() => null),
+      ]);
       setTargets(targetData);
       setPosts(postData.items);
+      if (brandingData) setBranding(brandingData.logo);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load social accounts");
@@ -171,11 +195,65 @@ export function SocialMediaPage() {
       const asset = await uploadSocialMedia(file, auth, kind);
       setMedia(asset);
       setMediaSource("UPLOAD");
+      setAiLogoUsed(false);
       setResults(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Media upload failed");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function loadGallery(skip: number) {
+    setGalleryLoading(true);
+    setGalleryError("");
+    try {
+      const page = await listSocialGallery(skip);
+      setGalleryItems((prev) => (skip === 0 ? page.items : [...prev, ...page.items]));
+      setGallerySkip(page.nextSkip ?? skip + page.items.length);
+      setGalleryHasMore(page.hasMore);
+    } catch (err) {
+      setGalleryError(err instanceof Error ? err.message : "Could not load the gallery");
+    } finally {
+      setGalleryLoading(false);
+    }
+  }
+
+  function openGallery() {
+    setGalleryOpen(true);
+    setGalleryItems([]);
+    setGallerySkip(0);
+    setGalleryHasMore(false);
+    void loadGallery(0);
+  }
+
+  function pickGalleryImage(item: SocialGalleryItem) {
+    setMedia({
+      url: item.url,
+      fileId: item.fileId,
+      kind: "IMAGE",
+      mimeType: item.mimeType,
+      size: item.size ?? undefined,
+      thumbnailUrl: item.thumbnailUrl,
+    });
+    setMediaSource("GALLERY");
+    setAiLogoUsed(false);
+    setResults(null);
+    setGalleryOpen(false);
+  }
+
+  async function onLogoFile(file: File | undefined) {
+    if (!file || logoUploading) return;
+    setLogoUploading(true);
+    setError("");
+    try {
+      const logo = await uploadBrandLogo(file);
+      setBranding(logo);
+      setAiNote("Brand logo saved. Tick “Include logo” before generating an image.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Logo upload failed");
+    } finally {
+      setLogoUploading(false);
     }
   }
 
@@ -185,20 +263,27 @@ export function SocialMediaPage() {
       if (!prompt) setError("Describe the post you want to create.");
       return;
     }
+    const withLogo = aiGenerateImage && aiIncludeLogo && Boolean(branding);
     setAiBusy(true);
     setAiStage(
       aiGenerateImage ? "Writing the caption and hashtags…" : "Writing the text-only post…",
     );
     setError("");
     setAiNote("");
+    setAiLogoUsed(false);
     const stageTimer = aiGenerateImage
       ? setTimeout(
-          () => setAiStage("Generating the image with OpenAI gpt-image-2.6-sunburst… this can take up to a minute"),
+          () =>
+            setAiStage(
+              withLogo
+                ? "Generating the image with your brand logo… this can take up to a minute"
+                : "Generating the image with OpenAI gpt-image-2.6-sunburst… this can take up to a minute",
+            ),
           3000,
         )
       : null;
     try {
-      const draft = await generateSocialPostDraft(prompt, aiGenerateImage);
+      const draft = await generateSocialPostDraft(prompt, aiGenerateImage, withLogo);
       setCaption(draft.caption.slice(0, CAPTION_LIMIT));
       if (draft.imageUrl) {
         setMedia({
@@ -208,16 +293,18 @@ export function SocialMediaPage() {
           thumbnailUrl: draft.imageUrl,
         });
         setMediaSource("AI");
+        setAiLogoUsed(Boolean(draft.logoUsed));
       } else if (mediaSource === "AI") {
         // Don't leave a stale AI image attached to a text-only draft.
         setMedia(null);
         setMediaSource(null);
+        setAiLogoUsed(false);
       }
       setResults(null);
       const hashtagText = `${draft.hashtags.length} hashtag${draft.hashtags.length === 1 ? "" : "s"}`;
       setAiNote(
         draft.imageUrl
-          ? `AI draft ready with a generated image and ${hashtagText} appended to the caption. Review, pick channels, then publish.`
+          ? `AI draft ready${draft.logoUsed ? " with your brand logo" : ""} and ${hashtagText} appended to the caption. Review, pick channels, then publish.`
           : `Text-only AI draft ready with ${hashtagText} appended to the caption. Upload an image below if you want one.`,
       );
     } catch (err) {
@@ -237,6 +324,7 @@ export function SocialMediaPage() {
   function removeMedia() {
     setMedia(null);
     setMediaSource(null);
+    setAiLogoUsed(false);
     setSelected((prev) => new Set([...prev].filter((key) => key.startsWith("FACEBOOK:"))));
   }
 
@@ -294,6 +382,7 @@ export function SocialMediaPage() {
       setLinkUrl("");
       setMedia(null);
       setMediaSource(null);
+      setAiLogoUsed(false);
       setSelected(new Set());
       const postData = await listSocialPosts(50);
       setPosts(postData.items);
@@ -548,12 +637,57 @@ export function SocialMediaPage() {
             <input
               type="checkbox"
               checked={aiGenerateImage}
-              onChange={(event) => setAiGenerateImage(event.target.checked)}
+              onChange={(event) => {
+                setAiGenerateImage(event.target.checked);
+                if (!event.target.checked) setAiIncludeLogo(false);
+              }}
               disabled={aiBusy}
             />
             <span>
               Generate image with AI
               <span className="muted tiny"> · {aiGenerateImage ? "OpenAI gpt-image-2.6-sunburst" : "text-only post"}</span>
+            </span>
+          </label>
+          <div className="social-logo-row">
+            <span className="social-logo-preview">
+              {branding ? <img src={branding.url} alt="Brand logo" /> : <ImageIcon size={16} />}
+            </span>
+            <div className="social-logo-meta">
+              <strong>Brand logo</strong>
+              <span className="muted tiny">
+                {branding
+                  ? "Your newest logo is used for image generation"
+                  : "PNG, JPEG or WebP · max 2 MB"}
+              </span>
+            </div>
+            <label className={`secondary-btn social-logo-upload${logoUploading ? " busy" : ""}`}>
+              {logoUploading ? <ButtonSpinner size={13} /> : <Upload size={14} />}
+              {branding ? "Replace" : "Upload logo"}
+              <input
+                type="file"
+                hidden
+                accept="image/jpeg,image/png,image/webp"
+                disabled={logoUploading}
+                onChange={(event) => {
+                  void onLogoFile(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+          <label className="social-ai-toggle">
+            <input
+              type="checkbox"
+              checked={aiIncludeLogo}
+              onChange={(event) => setAiIncludeLogo(event.target.checked)}
+              disabled={!aiGenerateImage || !branding || aiBusy}
+            />
+            <span>
+              Include logo in generated image
+              <span className="muted tiny">
+                {" "}
+                · {branding ? "uses your newest logo" : "upload a logo first"}
+              </span>
             </span>
           </label>
           {!aiGenerateImage && (
@@ -675,8 +809,12 @@ export function SocialMediaPage() {
                   <span className="muted tiny">
                     {media.kind === "IMAGE"
                       ? mediaSource === "AI"
-                        ? "AI-generated image"
-                        : "Image"
+                        ? aiLogoUsed
+                          ? "AI-generated image with logo"
+                          : "AI-generated image"
+                        : mediaSource === "GALLERY"
+                          ? "From gallery"
+                          : "Image"
                       : "Video — published to Instagram as a Reel"}
                   </span>
                 </div>
@@ -703,6 +841,20 @@ export function SocialMediaPage() {
                   />
                 </label>
               )}
+
+              <div className="social-media-toolbar">
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={openGallery}
+                  disabled={uploading}
+                >
+                  <ImagePlus size={15} /> Choose from gallery
+                </button>
+                {mediaSource === "GALLERY" && (
+                  <span className="muted tiny">Reusing an image from your gallery</span>
+                )}
+              </div>
 
               <div className="social-publish-row">
                 <span className="muted tiny">
@@ -823,6 +975,73 @@ export function SocialMediaPage() {
           </div>
         )}
       </section>
+
+      {galleryOpen && (
+        <Modal
+          title="Media gallery"
+          subtitle="Reuse a previously uploaded or AI-generated image"
+          icon={<ImagePlus size={18} />}
+          onClose={() => setGalleryOpen(false)}
+          className="social-gallery-modal"
+        >
+          {galleryError && (
+            <div
+              className="notice"
+              style={{
+                background: "var(--danger-bg)",
+                borderColor: "var(--danger-border)",
+                color: "var(--danger)",
+              }}
+            >
+              {galleryError}
+            </div>
+          )}
+          {galleryLoading && galleryItems.length === 0 ? (
+            <div className="center" style={{ padding: "2rem 0" }}>
+              <ButtonSpinner size={20} />
+            </div>
+          ) : galleryItems.length === 0 ? (
+            <div
+              className="center muted"
+              style={{ flexDirection: "column", gap: "0.4rem", padding: "2.5rem 1rem" }}
+            >
+              <ImagePlus size={30} color="var(--border)" />
+              <span className="small">No images yet — upload one or generate an AI image.</span>
+            </div>
+          ) : (
+            <div className="social-gallery-grid">
+              {galleryItems.map((item) => (
+                <button
+                  key={`${item.fileId}-${item.name}`}
+                  type="button"
+                  className="social-gallery-item"
+                  onClick={() => pickGalleryImage(item)}
+                  title={item.name}
+                >
+                  <img src={item.thumbnailUrl} alt={item.name} loading="lazy" />
+                  {item.source === "AI" && <span className="social-gallery-badge">AI</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {galleryLoading && galleryItems.length > 0 && (
+            <div className="center" style={{ padding: "0.75rem 0" }}>
+              <ButtonSpinner size={16} />
+            </div>
+          )}
+          {galleryHasMore && !galleryLoading && (
+            <div className="social-gallery-more">
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => void loadGallery(gallerySkip)}
+              >
+                Load more
+              </button>
+            </div>
+          )}
+        </Modal>
+      )}
     </div>
   );
 }
