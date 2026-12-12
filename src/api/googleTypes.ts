@@ -148,9 +148,9 @@ export interface GoogleKeywords {
 
 export interface GoogleTimePeriod {
   openDay?: string;
-  openTime?: string;
+  openTime?: string | GoogleClockParts;
   closeDay?: string;
-  closeTime?: string;
+  closeTime?: string | GoogleClockParts;
 }
 
 export interface GoogleDateTimeParts {

@@ -57,14 +57,19 @@ function dateValue(value?: { year?: number; month?: number; day?: number }): str
   return `${value.year}-${String(value.month).padStart(2, "0")}-${String(value.day).padStart(2, "0")}`;
 }
 
+function timeText(value?: string | { hours?: number; minutes?: number }): string | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === "string" ? value : clock(value);
+}
+
 function rowsFromPeriods(periods: GoogleTimePeriod[]): DayRow[] {
   return DAYS.map((day) => {
     const period = periods.find((entry) => entry.openDay === day);
     return {
       day,
       closed: !period,
-      open: period?.openTime ?? "09:00",
-      close: period?.closeTime ?? "17:00",
+      open: timeText(period?.openTime) ?? "09:00",
+      close: timeText(period?.closeTime) ?? "17:00",
     };
   });
 }
