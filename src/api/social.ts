@@ -100,11 +100,12 @@ export async function uploadSocialMedia(
     );
   }
 
+  // ImageKit's fileType is a coarse "image"/"video" label, not a MIME type.
   return {
     url: json.url,
     fileId: json.fileId,
     kind,
-    mimeType: json.fileType ?? file.type,
+    mimeType: file.type || (kind === "IMAGE" ? "image/jpeg" : "video/mp4"),
     size: json.size ?? file.size,
     thumbnailUrl: json.thumbnailUrl || undefined,
   };
