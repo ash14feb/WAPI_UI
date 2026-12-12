@@ -37,6 +37,8 @@ const AI_USAGE_SOURCE_LABELS: Record<string, string> = {
   TEMPLATE_GENERATOR: "Template",
   AI_TEST: "Test",
   AI_PLAYGROUND: "Playground",
+  AI_SOCIAL_POST: "Social post",
+  AI_SOCIAL_IMAGE: "Social image",
 };
 
 function formatTokens(value: number | null): string {

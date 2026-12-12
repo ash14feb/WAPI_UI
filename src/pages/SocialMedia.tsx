@@ -81,7 +81,7 @@ export function SocialMediaPage() {
   const [publishing, setPublishing] = useState(false);
   const [results, setResults] = useState<SocialPublishResponse | null>(null);
   const [aiPrompt, setAiPrompt] = useState("");
-  const [aiGenerateImage, setAiGenerateImage] = useState(true);
+  const [aiGenerateImage, setAiGenerateImage] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState("");
 
