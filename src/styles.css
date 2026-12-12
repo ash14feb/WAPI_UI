@@ -3786,6 +3786,15 @@ button:focus-visible, a:focus-visible {
   height: 38px;
 }
 
+.social-ai-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  padding-top: 0.1rem;
+}
+
 .social-ai-toggle {
   display: inline-flex;
   align-items: center;

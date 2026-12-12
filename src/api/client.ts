@@ -61,13 +61,18 @@ async function refreshAccessToken(): Promise<boolean> {
   }
 }
 
-export async function api<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: RequestInit = {},
+  retried = false,
+  timeoutMs = 20_000,
+): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = getAccessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 20000);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   let res: Response;
   try {
@@ -78,7 +83,11 @@ export async function api<T>(path: string, init: RequestInit = {}, retried = fal
     });
   } catch (err: unknown) {
     if (err instanceof Error && err.name === "AbortError") {
-      throw new ApiError("TIMEOUT", "Request timed out after 20 seconds. Please check your network connection.", 408);
+      throw new ApiError(
+        "TIMEOUT",
+        `Request timed out after ${Math.round(timeoutMs / 1000)} seconds. Please try again.`,
+        408,
+      );
     }
     const msg = err instanceof Error ? err.message : "Network error";
     throw new ApiError("NETWORK_ERROR", `Failed to connect to ${API_URL}: ${msg}`, 0);
@@ -88,7 +97,7 @@ export async function api<T>(path: string, init: RequestInit = {}, retried = fal
 
   if (res.status === 401 && !retried && getRefreshToken()) {
     const ok = await refreshAccessToken();
-    if (ok) return api<T>(path, init, true);
+    if (ok) return api<T>(path, init, true, timeoutMs);
     clearTokens();
   }
 

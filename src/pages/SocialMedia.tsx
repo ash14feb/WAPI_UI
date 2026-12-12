@@ -83,6 +83,8 @@ export function SocialMediaPage() {
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiGenerateImage, setAiGenerateImage] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiStage, setAiStage] = useState("");
+  const [aiElapsed, setAiElapsed] = useState(0);
   const [aiNote, setAiNote] = useState("");
 
   const instagramResult = params.get("instagram");
@@ -116,6 +118,13 @@ export function SocialMediaPage() {
       return () => clearTimeout(timer);
     }
   }, [instagramResult, facebookResult, params, setParams]);
+
+  useEffect(() => {
+    if (!aiBusy) return;
+    setAiElapsed(0);
+    const interval = setInterval(() => setAiElapsed((seconds) => seconds + 1), 1000);
+    return () => clearInterval(interval);
+  }, [aiBusy]);
 
   async function connectPlatform(platform: IntegrationPlatform) {
     setConnectionBusy(platform);
@@ -177,8 +186,17 @@ export function SocialMediaPage() {
       return;
     }
     setAiBusy(true);
+    setAiStage(
+      aiGenerateImage ? "Writing the caption and hashtags…" : "Writing the text-only post…",
+    );
     setError("");
     setAiNote("");
+    const stageTimer = aiGenerateImage
+      ? setTimeout(
+          () => setAiStage("Generating the image with OpenAI gpt-image-2.6-sunburst… this can take up to a minute"),
+          3000,
+        )
+      : null;
     try {
       const draft = await generateSocialPostDraft(prompt, aiGenerateImage);
       setCaption(draft.caption.slice(0, CAPTION_LIMIT));
@@ -205,6 +223,8 @@ export function SocialMediaPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "AI generation failed");
     } finally {
+      if (stageTimer) clearTimeout(stageTimer);
+      setAiStage("");
       setAiBusy(false);
     }
   }
@@ -517,6 +537,13 @@ export function SocialMediaPage() {
               {aiBusy ? "Generating…" : "Generate"}
             </button>
           </div>
+          {aiBusy && (
+            <div className="social-ai-status">
+              <ButtonSpinner size={12} />
+              <span>{aiStage || "Working…"}</span>
+              <span className="muted tiny">· {aiElapsed}s</span>
+            </div>
+          )}
           <label className="social-ai-toggle">
             <input
               type="checkbox"
@@ -646,7 +673,11 @@ export function SocialMediaPage() {
                     <X size={14} />
                   </button>
                   <span className="muted tiny">
-                    {media.kind === "IMAGE" ? "Image" : "Video — published to Instagram as a Reel"}
+                    {media.kind === "IMAGE"
+                      ? mediaSource === "AI"
+                        ? "AI-generated image"
+                        : "Image"
+                      : "Video — published to Instagram as a Reel"}
                   </span>
                 </div>
               ) : (

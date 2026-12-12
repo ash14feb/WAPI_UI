@@ -11,6 +11,8 @@ import type {
 } from "./types";
 
 const IMAGEKIT_UPLOAD_URL = "https://upload.imagekit.io/api/v1/files/upload";
+/** Caption + OpenAI image generation + ImageKit upload can exceed the default 20s API timeout. */
+const AI_DRAFT_TIMEOUT_MS = 90_000;
 
 export function getSocialTargets(): Promise<SocialTargets> {
   return api<SocialTargets>("/api/v1/social/targets");
@@ -42,10 +44,15 @@ export function generateSocialPostDraft(
   prompt: string,
   generateImage: boolean,
 ): Promise<SocialAiDraft> {
-  return api<SocialAiDraft>("/api/v1/ai/social-post", {
-    method: "POST",
-    body: JSON.stringify({ prompt, generateImage }),
-  });
+  return api<SocialAiDraft>(
+    "/api/v1/ai/social-post",
+    {
+      method: "POST",
+      body: JSON.stringify({ prompt, generateImage }),
+    },
+    false,
+    AI_DRAFT_TIMEOUT_MS,
+  );
 }
 
 function imagekitErrorMessage(json: unknown, fallback: string): string {
