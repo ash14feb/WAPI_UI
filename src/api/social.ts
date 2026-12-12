@@ -101,6 +101,7 @@ export interface CreateSocialPostInput {
   linkUrl?: string;
   media?: SocialMediaAsset;
   targets: Array<{ platform: SocialPlatform; targetId: string }>;
+  scheduledAt?: string;
 }
 
 export function createSocialPost(input: CreateSocialPostInput): Promise<SocialPublishResponse> {

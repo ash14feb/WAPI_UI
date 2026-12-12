@@ -3,6 +3,7 @@ import type { DragEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Check,
+  Clock,
   ExternalLink,
   Image as ImageIcon,
   ImagePlus,
@@ -57,6 +58,12 @@ function formatWhen(value: string | null): string {
   });
 }
 
+/** Value for <input type="datetime-local"> in the browser's local timezone. */
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function excerpt(value: string | null, max = 90): string {
   if (!value) return "";
   return value.length > max ? `${value.slice(0, max)}…` : value;
@@ -97,6 +104,8 @@ export function SocialMediaPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [publishing, setPublishing] = useState(false);
   const [results, setResults] = useState<SocialPublishResponse | null>(null);
+  const [scheduleEnabled, setScheduleEnabled] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiGenerateImage, setAiGenerateImage] = useState(false);
   const [aiIncludeLogo, setAiIncludeLogo] = useState(false);
@@ -354,6 +363,13 @@ export function SocialMediaPage() {
 
   const wantsInstagram = selectedTargets.some((target) => target.platform === "INSTAGRAM");
 
+  function toggleSchedule(enabled: boolean) {
+    setScheduleEnabled(enabled);
+    if (enabled && !scheduleAt) {
+      setScheduleAt(toLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000)));
+    }
+  }
+
   async function publish() {
     if (publishing || uploading) return;
     if (selectedTargets.length === 0) {
@@ -368,6 +384,19 @@ export function SocialMediaPage() {
       setError("Add a caption, a link, or media before publishing.");
       return;
     }
+    let scheduledIso: string | undefined;
+    if (scheduleEnabled) {
+      const when = scheduleAt ? new Date(scheduleAt).getTime() : NaN;
+      if (!Number.isFinite(when)) {
+        setError("Pick a date and time to schedule this post.");
+        return;
+      }
+      if (when < Date.now() + 60_000) {
+        setError("Schedule at least a minute in the future.");
+        return;
+      }
+      scheduledIso = new Date(when).toISOString();
+    }
     setPublishing(true);
     setError("");
     try {
@@ -376,6 +405,7 @@ export function SocialMediaPage() {
         linkUrl: linkUrl.trim() || undefined,
         media: media ?? undefined,
         targets: selectedTargets,
+        scheduledAt: scheduledIso,
       });
       setResults(response);
       setCaption("");
@@ -384,6 +414,8 @@ export function SocialMediaPage() {
       setMediaSource(null);
       setAiLogoUsed(false);
       setSelected(new Set());
+      setScheduleEnabled(false);
+      setScheduleAt("");
       const postData = await listSocialPosts(50);
       setPosts(postData.items);
     } catch (err) {
@@ -412,7 +444,7 @@ export function SocialMediaPage() {
         <div>
           <h1>Social Media</h1>
           <p className="muted small" style={{ margin: "0.25rem 0 0" }}>
-            Publish now to your Instagram accounts and Facebook Pages. Media is hosted on ImageKit so Meta can fetch it.
+            Publish now or schedule posts to your Instagram accounts and Facebook Pages. Media is hosted on ImageKit so Meta can fetch it.
           </p>
         </div>
         <div className="page-actions">
@@ -577,7 +609,7 @@ export function SocialMediaPage() {
           <div>
             <h2>Create a post</h2>
             <p className="muted small" style={{ margin: "0.2rem 0 0" }}>
-              Publish immediately. Instagram images post to the feed; MP4 videos post as Reels.
+              Publish immediately or schedule for later. Instagram images post to the feed; MP4 videos post as Reels.
             </p>
           </div>
           <div className="seg-tabs" style={{ margin: 0 }}>
@@ -856,20 +888,57 @@ export function SocialMediaPage() {
                 )}
               </div>
 
+              <div className="social-schedule-row">
+                <label className="social-schedule-toggle">
+                  <input
+                    type="checkbox"
+                    checked={scheduleEnabled}
+                    onChange={(event) => toggleSchedule(event.target.checked)}
+                  />
+                  <span>
+                    <Clock size={14} /> Schedule for later
+                  </span>
+                </label>
+                {scheduleEnabled && (
+                  <input
+                    type="datetime-local"
+                    className="social-schedule-input"
+                    value={scheduleAt}
+                    min={toLocalDateTimeInput(new Date(Date.now() + 60_000))}
+                    onChange={(event) => setScheduleAt(event.target.value)}
+                  />
+                )}
+              </div>
+
               <div className="social-publish-row">
                 <span className="muted tiny">
                   {selectedTargets.length === 0
                     ? "Select at least one target"
                     : `Publishing to ${selectedTargets.length} target${selectedTargets.length === 1 ? "" : "s"}`}
                   {wantsInstagram && media?.kind === "VIDEO" ? " · Instagram gets a Reel" : ""}
+                  {scheduleEnabled && scheduleAt
+                    ? ` · Scheduled for ${formatWhen(new Date(scheduleAt).toISOString())}`
+                    : ""}
                 </span>
                 <button
                   className="primary-btn"
                   onClick={() => void publish()}
                   disabled={publishing || uploading || selectedTargets.length === 0}
                 >
-                  {publishing ? <ButtonSpinner size={14} /> : <SendHorizontal size={15} />}
-                  {publishing ? "Publishing…" : "Publish now"}
+                  {publishing ? (
+                    <ButtonSpinner size={14} />
+                  ) : scheduleEnabled ? (
+                    <Clock size={15} />
+                  ) : (
+                    <SendHorizontal size={15} />
+                  )}
+                  {scheduleEnabled
+                    ? publishing
+                      ? "Scheduling…"
+                      : "Schedule post"
+                    : publishing
+                      ? "Publishing…"
+                      : "Publish now"}
                 </button>
               </div>
             </div>
@@ -879,7 +948,7 @@ export function SocialMediaPage() {
 
       {results && (
         <section className="card" style={{ marginTop: "1.25rem" }}>
-          <h2>Publish results</h2>
+          <h2>{results.scheduledAt ? "Scheduled posts" : "Publish results"}</h2>
           <div className="social-result-list">
             {results.results.map((result) => (
               <div key={`${result.platform}:${result.targetId}`} className="social-result-row">
@@ -890,6 +959,10 @@ export function SocialMediaPage() {
                   <a href={result.permalinkUrl} target="_blank" rel="noreferrer" className="inline-link">
                     View post <ExternalLink size={12} />
                   </a>
+                ) : result.status === "SCHEDULED" ? (
+                  <span className="muted small">
+                    Scheduled for {formatWhen(results.scheduledAt ?? null)}
+                  </span>
                 ) : (
                   <span className="muted small">
                     {result.errorMessage ?? result.errorCode ?? "Failed"}
@@ -911,12 +984,12 @@ export function SocialMediaPage() {
       <section className="card" style={{ marginTop: "1.25rem", padding: 0 }}>
         <div className="social-history-head">
           <h2>Recent posts</h2>
-          <span className="muted tiny">Latest 50 attempts</span>
+          <span className="muted tiny">Latest 50 posts & attempts</span>
         </div>
         {posts.length === 0 ? (
           <div className="center muted" style={{ flexDirection: "column", gap: "0.4rem", padding: "2.5rem 1rem" }}>
             <ImageIcon size={30} color="var(--border)" />
-            <span className="small">Nothing published yet.</span>
+            <span className="small">No posts yet.</span>
           </div>
         ) : (
           <div className="table-container">
@@ -955,6 +1028,9 @@ export function SocialMediaPage() {
                     </td>
                     <td>
                       <span className={statusBadge(post.status)}>{post.status}</span>
+                      {post.status === "SCHEDULED" && post.scheduledAt && (
+                        <div className="muted tiny">Scheduled for {formatWhen(post.scheduledAt)}</div>
+                      )}
                       {post.errorMessage && (
                         <div className="muted tiny" title={post.errorMessage}>{excerpt(post.errorMessage, 60)}</div>
                       )}

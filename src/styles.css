@@ -3966,6 +3966,41 @@ button:focus-visible, a:focus-visible {
   cursor: pointer;
 }
 
+.social-schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.social-schedule-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.social-schedule-toggle input {
+  accent-color: var(--brand-teal);
+}
+
+.social-schedule-toggle span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.social-schedule-input {
+  width: auto;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
 .social-publish-row {
   display: flex;
   align-items: center;

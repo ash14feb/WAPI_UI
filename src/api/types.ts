@@ -647,7 +647,7 @@ export interface SocialPublishResult {
   platform: SocialPlatform;
   targetId: string;
   targetName: string | null;
-  status: "PUBLISHED" | "FAILED";
+  status: "PUBLISHED" | "FAILED" | "SCHEDULED";
   externalId?: string;
   permalinkUrl?: string;
   errorCode?: string;
@@ -656,6 +656,7 @@ export interface SocialPublishResult {
 
 export interface SocialPublishResponse {
   batchId: string;
+  scheduledAt?: string;
   results: SocialPublishResult[];
 }
 
@@ -671,6 +672,7 @@ export interface SocialPostRecord {
   mediaThumbUrl: string | null;
   mediaFileId: string | null;
   status: string;
+  scheduledAt: string | null;
   externalId: string | null;
   permalinkUrl: string | null;
   errorCode: string | null;
