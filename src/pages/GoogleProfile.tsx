@@ -13,6 +13,7 @@ import type {
 import { toast } from "../components/Toast";
 import { ButtonSpinner, PageLoader } from "../components/Loader";
 import { useGoogleConnection } from "../google/useGoogleConnection";
+import { useSelectedLocation } from "../google/useSelectedLocation";
 import { GoogleNav, LocationSelect, WarningList } from "../google/ui";
 
 const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const;
@@ -110,7 +111,7 @@ const stateKey = (state: AttributeState | undefined): string =>
 
 export function GoogleProfilePage() {
   const { locations, loading: connectionLoading } = useGoogleConnection();
-  const [locationName, setLocationName] = useState("");
+  const [locationName, setLocationName] = useSelectedLocation(locations);
   const [profile, setProfile] = useState<GoogleProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -133,10 +134,6 @@ export function GoogleProfilePage() {
   const [categoryQuery, setCategoryQuery] = useState("");
   const [categoryResults, setCategoryResults] = useState<GoogleCategoryOption[]>([]);
   const [searchingCategories, setSearchingCategories] = useState(false);
-
-  useEffect(() => {
-    if (!locationName && locations[0]) setLocationName(locations[0].locationName);
-  }, [locations, locationName]);
 
   const applyProfile = useCallback((data: GoogleProfile) => {
     const location = data.location;

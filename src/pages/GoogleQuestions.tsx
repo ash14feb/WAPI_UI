@@ -7,13 +7,14 @@ import type { GoogleQuestionDto, GoogleWarning } from "../api/googleTypes";
 import { ButtonSpinner, PageLoader } from "../components/Loader";
 import { toast } from "../components/Toast";
 import { useGoogleConnection } from "../google/useGoogleConnection";
+import { useSelectedLocation } from "../google/useSelectedLocation";
 import { EmptyState, GoogleNav, LocationSelect, WarningList } from "../google/ui";
 
 const PAGE_SIZE = 20;
 
 export function GoogleQuestionsPage() {
   const { locations, loading: connectionLoading } = useGoogleConnection();
-  const [locationName, setLocationName] = useState("");
+  const [locationName, setLocationName] = useSelectedLocation(locations);
   const [filter, setFilter] = useState<"all" | "unanswered">("all");
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -28,10 +29,6 @@ export function GoogleQuestionsPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [savingName, setSavingName] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!locationName && locations[0]) setLocationName(locations[0].locationName);
-  }, [locations, locationName]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

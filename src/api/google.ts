@@ -1,6 +1,7 @@
 import { api } from "./client";
 import type {
   GoogleCategoryOption,
+  GoogleHealthSummary,
   GoogleKeywords,
   GoogleLocalPostDto,
   GoogleOverview,
@@ -24,6 +25,10 @@ function qs(params: Record<string, string | number | boolean | undefined>): stri
   }
   const text = search.toString();
   return text ? `?${text}` : "";
+}
+
+export function getHealth(locationName?: string): Promise<GoogleHealthSummary> {
+  return api<GoogleHealthSummary>(`${BASE}/health${qs({ locationName })}`);
 }
 
 export function getOverview(params: { locationName?: string; range?: "7d" | "30d" | "90d" }): Promise<GoogleOverview> {

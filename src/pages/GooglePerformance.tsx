@@ -5,6 +5,7 @@ import { getKeywords, getPerformance } from "../api/google";
 import type { GoogleKeywords, GooglePerformance } from "../api/googleTypes";
 import { ButtonSpinner, PageLoader } from "../components/Loader";
 import { useGoogleConnection } from "../google/useGoogleConnection";
+import { useSelectedLocation } from "../google/useSelectedLocation";
 import {
   DeltaBadge,
   GoogleNav,
@@ -32,7 +33,7 @@ const number = new Intl.NumberFormat();
 
 export function GooglePerformancePage() {
   const { locations, loading: connectionLoading } = useGoogleConnection();
-  const [locationName, setLocationName] = useState("");
+  const [locationName, setLocationName] = useSelectedLocation(locations);
   const [range, setRange] = useState<"7d" | "30d" | "90d">("30d");
   const [selected, setSelected] = useState<string[]>(DEFAULT_SELECTED);
   const [data, setData] = useState<GooglePerformance | null>(null);
@@ -42,10 +43,6 @@ export function GooglePerformancePage() {
   const [keywordsLoading, setKeywordsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [keywordError, setKeywordError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!locationName && locations[0]) setLocationName(locations[0].locationName);
-  }, [locations, locationName]);
 
   const load = useCallback(async () => {
     if (!locationName) {

@@ -18,6 +18,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ButtonSpinner, PageLoader } from "../components/Loader";
 import { toast } from "../components/Toast";
 import { useGoogleConnection } from "../google/useGoogleConnection";
+import { useSelectedLocation } from "../google/useSelectedLocation";
 import {
   DeltaBadge,
   GoogleNav,
@@ -55,7 +56,7 @@ function relativeTime(iso: string | null): string {
 export function GoogleBusinessOverviewPage() {
   const { user } = useAuth();
   const { status, locations, loading: connectionLoading } = useGoogleConnection();
-  const [locationName, setLocationName] = useState("");
+  const [locationName, setLocationName] = useSelectedLocation(locations);
   const [range, setRange] = useState<"7d" | "30d" | "90d">("30d");
   const [data, setData] = useState<GoogleOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,10 +64,6 @@ export function GoogleBusinessOverviewPage() {
   const [error, setError] = useState<string | null>(null);
 
   const isAdmin = useMemo(() => ["OWNER", "ADMIN"].includes((user?.role ?? "").toUpperCase()), [user?.role]);
-
-  useEffect(() => {
-    if (!locationName && locations[0]) setLocationName(locations[0].locationName);
-  }, [locations, locationName]);
 
   const load = useCallback(async () => {
     if (!locationName) {

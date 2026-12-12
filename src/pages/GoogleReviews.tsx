@@ -6,6 +6,7 @@ import type { GoogleReviewSummary } from "../api/googleTypes";
 import type { GoogleBusinessLocation, GoogleBusinessReview } from "../api/types";
 import { ButtonSpinner, PageLoader } from "../components/Loader";
 import { Link as RouterLink } from "react-router-dom";
+import { useSelectedLocation } from "../google/useSelectedLocation";
 import { GoogleNav } from "../google/ui";
 
 const PAGE_SIZE = 25;
@@ -41,7 +42,7 @@ export function GoogleReviewsPage() {
   const [reviews, setReviews] = useState<GoogleBusinessReview[]>([]);
   const [summary, setSummary] = useState<GoogleReviewSummary | null>(null);
   const [total, setTotal] = useState(0);
-  const [locationName, setLocationName] = useState("");
+  const [locationName, setLocationName] = useSelectedLocation(locations, { defaultToFirst: false });
   const [rating, setRating] = useState("");
   const [replied, setReplied] = useState("");
   const [sort, setSort] = useState("newest");

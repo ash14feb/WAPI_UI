@@ -95,6 +95,15 @@ export interface GoogleOverview {
   syncedAt: string;
 }
 
+export interface GoogleHealthSummary {
+  connected: boolean;
+  configured: boolean;
+  reauthRequired: boolean;
+  location: { locationName: string; title: string } | null;
+  health: GoogleHealth;
+  syncedAt: string;
+}
+
 export interface GoogleSeriesPoint {
   date: string;
   value: number;

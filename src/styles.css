@@ -5226,3 +5226,142 @@ button:focus-visible, a:focus-visible {
     align-items: stretch;
   }
 }
+
+/* Dashboard: Google Business health widget */
+.dashboard-health-card {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin-bottom: 1.75rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.dashboard-health-card .health-ring-value strong {
+  font-size: 1.3rem;
+}
+
+.dashboard-health-card .health-ring-value span {
+  font-size: 0.6rem;
+}
+
+.dashboard-health-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 0;
+}
+
+.dashboard-health-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.dashboard-health-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.dashboard-health-heading h3 {
+  margin: 0.1rem 0 0;
+  font-size: 1.25rem;
+}
+
+.dashboard-health-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.dashboard-health-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand-teal), #34d399);
+  transition: width 0.4s ease;
+}
+
+.dashboard-health-meta {
+  display: flex;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.dashboard-health-meta strong {
+  color: var(--text);
+}
+
+.dashboard-health-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 230px;
+  border-left: 1px solid var(--border);
+  padding-left: 1.25rem;
+}
+
+.dashboard-health-issue {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.dashboard-health-issue span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-health-issue:hover span:nth-child(2) {
+  color: var(--brand-teal);
+}
+
+.dashboard-health-good {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--success);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Google posts: media picker reuses the social composer classes */
+.google-post-media {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.google-post-media .field-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.google-post-media .social-media-preview img {
+  max-height: 180px;
+}
+
+@media (max-width: 980px) {
+  .dashboard-health-card {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-health-issues {
+    border-left: none;
+    padding-left: 0;
+    width: 100%;
+  }
+}

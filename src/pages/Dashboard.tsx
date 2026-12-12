@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
+import { getHealth } from "../api/google";
+import type { GoogleHealthSummary } from "../api/googleTypes";
 import type { DashboardSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { PageLoader } from "../components/Loader";
+import { useGoogleConnection } from "../google/useGoogleConnection";
+import { useSelectedLocation } from "../google/useSelectedLocation";
+import { HealthDot, HealthRing } from "../google/ui";
+import { ButtonSpinner, PageLoader } from "../components/Loader";
 import {
   FacebookIcon,
   GoogleIcon,
@@ -22,6 +27,7 @@ import {
   Activity,
   QrCode,
   Star,
+  CheckCircle2,
 } from "lucide-react";
 
 interface StatCardProps {
@@ -68,6 +74,10 @@ export function DashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const { status: googleStatus, locations: googleLocations } = useGoogleConnection();
+  const [googleLocation] = useSelectedLocation(googleLocations);
+  const [googleHealth, setGoogleHealth] = useState<GoogleHealthSummary | null>(null);
+  const [googleHealthLoading, setGoogleHealthLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,6 +95,36 @@ export function DashboardPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!googleStatus?.connected || !googleLocation) {
+      setGoogleHealth(null);
+      return;
+    }
+    let cancelled = false;
+    setGoogleHealthLoading(true);
+    getHealth(googleLocation)
+      .then((data) => {
+        if (!cancelled) setGoogleHealth(data);
+      })
+      .catch(() => {
+        if (!cancelled) setGoogleHealth(null);
+      })
+      .finally(() => {
+        if (!cancelled) setGoogleHealthLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [googleStatus?.connected, googleLocation]);
+
+  const healthChecks = googleHealth?.health.checks ?? [];
+  const healthPassing = healthChecks.filter((check) => check.status === "PASS").length;
+  const healthWarnings = healthChecks.filter((check) => check.status === "WARN").length;
+  const healthMissing = healthChecks.filter((check) => check.status === "FAIL").length;
+  const healthPending = healthChecks.filter(
+    (check) => check.status === "WARN" || check.status === "FAIL",
+  );
 
   const deliveryRate =
     summary && summary.messagesToday > 0
@@ -404,6 +444,83 @@ export function DashboardPage() {
               </span>
             </Link>
           </div>
+
+          {/* Google Business health */}
+          {googleStatus?.connected && googleLocation && (googleHealthLoading || googleHealth) && (
+            <>
+              <div className="section-head">
+                <h2>
+                  <GoogleIcon size={18} />
+                  <span>Google Business Health</span>
+                </h2>
+                <Link to="/google-business" className="link-btn">
+                  Open dashboard <ArrowUpRight size={14} />
+                </Link>
+              </div>
+              <section className="card dashboard-health-card">
+                {googleHealthLoading && !googleHealth ? (
+                  <div className="dashboard-health-placeholder">
+                    <ButtonSpinner />
+                    <span className="muted small">Checking profile health…</span>
+                  </div>
+                ) : googleHealth ? (
+                  <>
+                    <HealthRing score={googleHealth.health.score} size={84} />
+                    <div className="dashboard-health-main">
+                      <div className="dashboard-health-heading">
+                        <div>
+                          <span className="eyebrow">
+                            Profile health · {googleHealth.location?.title ?? "Selected location"}
+                          </span>
+                          <h3>{googleHealth.health.label}</h3>
+                        </div>
+                        <span className="muted small">
+                          {healthPassing} / {healthChecks.length} checks passing
+                        </span>
+                      </div>
+                      <div
+                        className="dashboard-health-bar"
+                        role="img"
+                        aria-label={`Health score ${googleHealth.health.score} of 100`}
+                      >
+                        <span style={{ width: `${googleHealth.health.score}%` }} />
+                      </div>
+                      <div className="dashboard-health-meta">
+                        <span>
+                          <strong>{healthPassing}</strong> passing
+                        </span>
+                        <span>
+                          <strong>{healthWarnings}</strong> to improve
+                        </span>
+                        <span>
+                          <strong>{healthMissing}</strong> missing
+                        </span>
+                      </div>
+                    </div>
+                    <div className="dashboard-health-issues">
+                      {healthPending.length === 0 ? (
+                        <span className="dashboard-health-good">
+                          <CheckCircle2 size={15} /> All checks passing
+                        </span>
+                      ) : (
+                        healthPending.slice(0, 3).map((check) => (
+                          <Link
+                            key={check.id}
+                            to={check.action?.page ?? "/google-business"}
+                            className="dashboard-health-issue"
+                          >
+                            <HealthDot status={check.status} />
+                            <span>{check.label}</span>
+                            <ArrowUpRight size={13} />
+                          </Link>
+                        ))
+                      )}
+                    </div>
+                  </>
+                ) : null}
+              </section>
+            </>
+          )}
 
           {/* Premium Stat Cards */}
           <div className="stat-grid stat-grid-3">

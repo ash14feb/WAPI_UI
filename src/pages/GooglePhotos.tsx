@@ -5,6 +5,7 @@ import { ImageIcon, Plus, Trash2 } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { GoogleBusinessLocation, GoogleMediaItem } from "../api/types";
 import { ButtonSpinner, PageLoader } from "../components/Loader";
+import { useSelectedLocation } from "../google/useSelectedLocation";
 import { GoogleNav } from "../google/ui";
 
 const CATEGORIES = [
@@ -36,7 +37,7 @@ function isNotConnected(err: unknown): boolean {
 export function GooglePhotosPage() {
   const [locations, setLocations] = useState<GoogleBusinessLocation[]>([]);
   const [locationsLoaded, setLocationsLoaded] = useState(false);
-  const [locationName, setLocationName] = useState("");
+  const [locationName, setLocationName] = useSelectedLocation(locations);
   const [media, setMedia] = useState<GoogleMediaItem[]>([]);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [loading, setLoading] = useState(false);
@@ -54,7 +55,6 @@ export function GooglePhotosPage() {
         const d = await api<{ locations: GoogleBusinessLocation[] }>("/api/v1/integrations/google/locations");
         const active = (d.locations ?? []).filter((l) => l.status === "ACTIVE");
         setLocations(active);
-        setLocationName((prev) => prev || active[0]?.locationName || "");
       } catch {
         setLocations([]);
       } finally {
